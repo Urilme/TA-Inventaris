@@ -24,11 +24,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import com.ta.konstruksi.presentation.ui.component.AppPullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +49,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.ta.konstruksi.domain.model.TransferProyek
 import com.ta.konstruksi.presentation.navigation.Screen
 import com.ta.konstruksi.presentation.ui.component.NetworkBadge
+import com.ta.konstruksi.presentation.ui.component.syncFeedbackMessage
 import com.ta.konstruksi.presentation.ui.theme.AmberBg
 import com.ta.konstruksi.presentation.ui.theme.AmberBorder
 import com.ta.konstruksi.presentation.ui.theme.AmberMain
@@ -62,6 +65,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransferMasukScreen(
     navController: NavController,
@@ -72,6 +76,7 @@ fun TransferMasukScreen(
     val transferList by viewModel.transferList.collectAsStateWithLifecycle()
     val katalogList by katalogViewModel.katalogList.collectAsStateWithLifecycle()
     val session by viewModel.session.collectAsStateWithLifecycle()
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val namaBySku = remember(katalogList) { katalogList.associate { it.sku_id to it.nama_barang } }
     // Hanya transfer IN_TRANSIT yang tujuannya = proyek aktif mandor (transfer masuk ke proyek ini).
     // proyek_tujuan dicocokkan dengan nama_proyek sesi (case-insensitive) karena diketik manual pengirim.
@@ -85,6 +90,11 @@ fun TransferMasukScreen(
 
     // Picu sinkronisasi sekali-jalan saat layar dibuka (A2 #3) — transfer masuk tampil lebih cepat.
     LaunchedEffect(Unit) { viewModel.syncSekarang() }
+
+    // Umpan balik hasil tarik-untuk-menyegarkan lewat Snackbar (bukan dialog).
+    LaunchedEffect(Unit) {
+        viewModel.syncFeedback.collect { snackbarHostState.showSnackbar(syncFeedbackMessage(it)) }
+    }
 
     // Umpan balik dari konfirmasi/pembatalan di TransferDetailScreen (dikirim via savedStateHandle).
     val navEntry by navController.currentBackStackEntryAsState()
@@ -129,40 +139,48 @@ fun TransferMasukScreen(
                 }
             }
 
-            if (incomingTransfers.isEmpty()) {
-                // Empty state
-                Column(
-                    modifier = Modifier.weight(1f).padding(40.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+            Box(modifier = Modifier.weight(1f)) {
+                AppPullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = { viewModel.refresh(isOnline) },
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    Box(
-                        modifier = Modifier.size(96.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFFe9edf0)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.LocalShipping, null, tint = Color(0xFFa7b2bc), modifier = Modifier.size(48.dp))
-                    }
-                    Spacer(Modifier.height(22.dp))
-                    Text("Tidak ada transfer masuk saat ini", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Navy)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Aset yang dikirim dari proyek lain akan muncul di sini untuk Anda konfirmasi penerimaannya.",
-                        fontSize = 13.sp, lineHeight = 20.sp, color = TextSubtle,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(incomingTransfers) { transfer ->
-                        TransferMasukCard(
-                            transfer = transfer,
-                            // Utamakan snapshot nama pada transfer; fallback ke katalog lokal
-                            namaBarang = transfer.nama_barang.ifBlank { namaBySku[transfer.sku_id] ?: "Barang tidak dikenal" },
-                            onClick = { navController.navigate(Screen.TransferDetail.createRoute(transfer.id_transfer)) }
-                        )
+                    if (incomingTransfers.isEmpty()) {
+                        // Empty state
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(40.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFFe9edf0)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.LocalShipping, null, tint = Color(0xFFa7b2bc), modifier = Modifier.size(48.dp))
+                            }
+                            Spacer(Modifier.height(22.dp))
+                            Text("Tidak ada transfer masuk saat ini", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Navy)
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Aset yang dikirim dari proyek lain akan muncul di sini untuk Anda konfirmasi penerimaannya.",
+                                fontSize = 13.sp, lineHeight = 20.sp, color = TextSubtle,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(incomingTransfers) { transfer ->
+                                TransferMasukCard(
+                                    transfer = transfer,
+                                    // Utamakan snapshot nama pada transfer; fallback ke katalog lokal
+                                    namaBarang = transfer.nama_barang.ifBlank { namaBySku[transfer.sku_id] ?: "Barang tidak dikenal" },
+                                    onClick = { navController.navigate(Screen.TransferDetail.createRoute(transfer.id_transfer)) }
+                                )
+                            }
+                        }
                     }
                 }
             }

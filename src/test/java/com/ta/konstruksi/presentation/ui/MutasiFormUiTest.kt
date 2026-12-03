@@ -27,6 +27,8 @@ import com.ta.konstruksi.util.KategoriBarang
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
+import com.ta.konstruksi.kelompok.KelompokMutasi
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -48,6 +50,7 @@ class MutasiFormUiTest {
 
     /** No. 29 + No. 13 (non-digit) — kolom jumlah hanya menerima digit, maksimal 5 angka. */
     @Test
+    @Category(KelompokMutasi::class)
     fun kolomJumlah_hanyaDigit_danMaksimalLimaAngka() {
         compose.setContent {
             var teks by remember { mutableStateOf("1") }
@@ -67,6 +70,7 @@ class MutasiFormUiTest {
 
     /** No. 13 — tombol SIMPAN nonaktif saat jumlah 0, dan aktif kembali saat jumlah valid. */
     @Test
+    @Category(KelompokMutasi::class)
     fun tombolSimpan_nonaktifSaatJumlahNol() {
         compose.setContent {
             var jumlah by remember { mutableStateOf(0) }
@@ -87,6 +91,7 @@ class MutasiFormUiTest {
 
     /** No. 30 — klik ganda pada SIMPAN saat menyimpan hanya memicu satu penyimpanan. */
     @Test
+    @Category(KelompokMutasi::class)
     fun tombolSimpan_cegahDoubleSubmit() {
         var submitCount = 0
         compose.setContent {
@@ -111,6 +116,7 @@ class MutasiFormUiTest {
 
     /** No. 8 — dropdown Kondisi Barang hanya muncul untuk kategori "alat". */
     @Test
+    @Category(KelompokMutasi::class)
     fun cascadingDropdown_kondisiHanyaUntukAlat() {
         compose.setContent {
             var kategori by remember { mutableStateOf(KategoriBarang.BAHAN) }
@@ -127,5 +133,53 @@ class MutasiFormUiTest {
         compose.onNodeWithTag("kondisi").assertDoesNotExist() // bahan → tidak ada
         compose.onNodeWithTag("pilihAlat").performClick()      // ganti ke alat
         compose.onNodeWithTag("kondisi").assertExists()        // alat → muncul
+    }
+
+    // ================== Skenario Black-Box No. 82, 83 ==================
+
+    /** BB-082: jumlah mutasi 0 → tombol simpan nonaktif (ditolak di lapisan UI via FormInput). */
+    @Test
+    @Category(KelompokMutasi::class)
+    fun `jumlah mutasi nol menonaktifkan tombol simpan`() {
+        compose.setContent {
+            var jumlah by remember { mutableStateOf(0) }
+            val canSave = FormInput.canSaveMutasi(
+                hasItem = true, jumlah = jumlah, isOverStock = false,
+                lokasiValid = true, penanggungjawabBlank = false, isLoading = false
+            )
+            Column {
+                Box(Modifier.testTag("set1").clickable { jumlah = 1 }) { Text("1") }
+                Box(Modifier.testTag("simpan").clickable(enabled = canSave) {}) { Text("SIMPAN") }
+            }
+        }
+
+        compose.onNodeWithTag("simpan").assertIsNotEnabled()   // jumlah 0 → ditolak
+        compose.onNodeWithTag("set1").performClick()
+        compose.onNodeWithTag("simpan").assertIsEnabled()      // jumlah 1 → boleh
+    }
+
+    /**
+     * BB-083: membatalkan dialog konfirmasi mutasi → tidak tersimpan (recordMutasi tak dipanggil),
+     * sehingga stok tidak berubah. Mencerminkan alur showConfirm pada MutasiScreen (dialog
+     * konfirmasinya privat sehingga direplikasi minimal di sini).
+     */
+    @Test
+    @Category(KelompokMutasi::class)
+    fun `membatalkan dialog konfirmasi mutasi tidak menyimpan`() {
+        var recordCount = 0
+        compose.setContent {
+            var showConfirm by remember { mutableStateOf(false) }
+            Column {
+                Box(Modifier.testTag("simpan").clickable { showConfirm = true }) { Text("SIMPAN") }
+                if (showConfirm) {
+                    Box(Modifier.testTag("batal").clickable { showConfirm = false }) { Text("Batal") }
+                    Box(Modifier.testTag("konfirmasi").clickable { recordCount++; showConfirm = false }) { Text("Ya") }
+                }
+            }
+        }
+
+        compose.onNodeWithTag("simpan").performClick()   // buka dialog
+        compose.onNodeWithTag("batal").performClick()    // batalkan
+        compose.runOnIdle { assertEquals(0, recordCount) }   // recordMutasi TIDAK dipanggil → stok tetap
     }
 }

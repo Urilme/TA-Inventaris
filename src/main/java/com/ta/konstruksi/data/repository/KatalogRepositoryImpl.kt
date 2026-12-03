@@ -40,6 +40,11 @@ class KatalogRepositoryImpl @Inject constructor(
     // Barang baru distempel proyek aktif agar muncul di katalog proyek ini.
     override suspend fun upsertKatalog(item: MasterKatalog) {
         val stamped = if (item.id_proyek.isBlank()) item.copy(id_proyek = proyekAktif()) else item
+        // Jaga-jaga FK id_proyek → proyek (MIGRATION_9_10): registry proyek mungkin belum sempat
+        // disinkronkan ke cache lokal saat barang pertama ditambahkan.
+        val session = userSessionDao.getSession()
+        val namaFallback = session?.nama_proyek?.takeIf { it.isNotBlank() } ?: stamped.id_proyek
+        katalogDao.ensureProyekAda(stamped.id_proyek, namaFallback)
         katalogDao.upsert(stamped.toEntity())
     }
 

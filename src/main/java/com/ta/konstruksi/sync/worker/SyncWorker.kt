@@ -27,6 +27,10 @@ class SyncWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result {
+        // Belum ada sesi (mis. aplikasi baru dipasang, belum login): tidak ada yang bisa
+        // disinkronkan. Selesaikan tanpa retry agar tidak memicu backoff yang menunda sync
+        // pertama; login akan memicu sync baru lewat SyncScheduler.
+        if (authRepository.getLocalSession() == null) return Result.success()
         return try {
             triggerSyncUseCase().fold(
                 onSuccess = {

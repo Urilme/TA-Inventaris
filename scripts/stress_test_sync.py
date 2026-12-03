@@ -16,6 +16,7 @@ Serentak sungguhan: seluruh thread menunggu di threading.Barrier lalu menembak
 PATCH pada saat yang sama (bukan sekadar map berurutan).
 
 Pakai:
+  python scripts/stress_test_sync.py --n=100                       # kredensial dari scripts/.env.local
   python scripts/stress_test_sync.py <email> <password>            # default 10 penulis
   python scripts/stress_test_sync.py <email> <password> 25         # 25 penulis
   python scripts/stress_test_sync.py <email> <password> 10 --cleanup   # hapus dok uji setelah selesai
@@ -39,15 +40,31 @@ with open(os.path.join(ROOT, "google-services.json"), encoding="utf-8") as f:
 PROJECT = gs["project_info"]["project_id"]
 API_KEY = gs["client"][0]["api_key"][0]["current_key"]
 
-# Argumen posisional: <email> <password> [N]; flag: --cleanup
+# Kredensial lokal opsional: scripts/.env.local (diabaikan Git) berisi baris KEY=VALUE,
+# mis. FIREBASE_EMAIL=... dan FIREBASE_PASSWORD=... — dibaca bila env belum diset,
+# sehingga skrip cukup dijalankan `python scripts/stress_test_sync.py --n=100`.
+ENV_LOCAL = os.path.join(ROOT, "scripts", ".env.local")
+if os.path.exists(ENV_LOCAL):
+    with open(ENV_LOCAL, encoding="utf-8-sig") as f:   # -sig: buang BOM dari Set-Content PowerShell 5.1
+        for baris in f:
+            baris = baris.strip()
+            if baris and not baris.startswith("#") and "=" in baris:
+                k, v = baris.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+# Argumen posisional: [<email> <password>] [N]; flag: --n=JUMLAH, --cleanup
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 FLAGS = {a for a in sys.argv[1:] if a.startswith("--")}
 EMAIL = args[0] if len(args) > 0 else os.environ.get("FIREBASE_EMAIL")
 PASSWORD = args[1] if len(args) > 1 else os.environ.get("FIREBASE_PASSWORD")
 N = int(args[2]) if len(args) > 2 else 10
+for fl in FLAGS:
+    if fl.startswith("--n="):
+        N = int(fl.split("=", 1)[1])
 CLEANUP = "--cleanup" in FLAGS
 if not EMAIL or not PASSWORD:
-    sys.exit("Kredensial kosong. Beri lewat argumen <email> <password> atau env FIREBASE_EMAIL/FIREBASE_PASSWORD.")
+    sys.exit("Kredensial kosong. Isi scripts/.env.local (FIREBASE_EMAIL & FIREBASE_PASSWORD), "
+             "atau beri lewat argumen <email> <password> / env FIREBASE_EMAIL & FIREBASE_PASSWORD.")
 
 STRESS_PROYEK = "PRJ-STRESS-CT05"
 STRESS_SKU = "SKU-UJISTRES"

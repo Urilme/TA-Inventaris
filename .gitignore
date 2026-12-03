@@ -36,6 +36,11 @@ firestore-debug.log
 ui-debug.log
 .firebase/
 
+# === Seed dummy data skripsi (backup DB & rahasia — jangan di-commit) ===
+backup/
+scripts/dummy_accounts.local.json
+scripts/seed_manifest.json
+
 # === Dokumen konteks Claude / panduan internal (jangan di-commit) ===
 CLAUDE.md
 IMPLEMENTATION_GUIDE.md
@@ -44,3 +49,4 @@ PANDUAN_DOKUMENTASI_PENGUJIAN.md
 SCREENSHOT_CHECKLIST.md
 PANDUAN_CONCURRENCY_TESTING_TERSISA.md
 PANDUAN_BLACKBOX_OTOMASI_TERSISA.md
+scripts/.env.local

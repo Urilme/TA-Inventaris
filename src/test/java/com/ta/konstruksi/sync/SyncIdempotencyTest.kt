@@ -1,5 +1,6 @@
 package com.ta.konstruksi.sync
 
+import com.ta.konstruksi.kelompok.KelompokConcurrency
 import com.google.common.truth.Truth.assertThat
 import com.ta.konstruksi.data.local.dao.LogMutasiDao
 import com.ta.konstruksi.data.local.dao.ProyekDao
@@ -15,12 +16,15 @@ import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import org.junit.experimental.categories.Category
+import com.ta.konstruksi.kelompok.KelompokKetahanan
 
 /**
  * Uji idempotensi retry sinkronisasi: mengulang siklus tidak menghasilkan dokumen ganda di
  * Firestore, karena penulisan memakai ID dokumen deterministik (`document(id_transaksi).set(...)`)
  * sehingga penulisan ulang menimpa dokumen yang sama. Firestore di-mock agar deterministik.
  */
+@Category(KelompokConcurrency::class)
 class SyncIdempotencyTest {
 
     private val mutasiDao = mockk<LogMutasiDao>(relaxed = true)
@@ -47,6 +51,7 @@ class SyncIdempotencyTest {
      * TEPAT SEKALI ke ID dokumen deterministik — bukan sebagai dokumen baru.
      */
     @Test
+    @Category(KelompokKetahanan::class)
     fun `retry memproses ulang item IN_TRANSIT dan mengunggah tepat sekali ke id deterministik`() = runTest {
         coEvery { userSessionDao.getSession() } returns null
         coEvery { mutasiDao.getPendingBatch(Constants.SYNC_BATCH_SIZE) } returns listOf(entity)
@@ -64,6 +69,7 @@ class SyncIdempotencyTest {
      * sehingga operasi set() menimpa dokumen yang sama dan TIDAK pernah membuat dokumen kedua.
      */
     @Test
+    @Category(KelompokKetahanan::class)
     fun `sync diulang setelah gagal menulis ke id dokumen sama tanpa menduplikasi`() = runTest {
         coEvery { userSessionDao.getSession() } returns null
         coEvery { mutasiDao.getPendingBatch(Constants.SYNC_BATCH_SIZE) } returns listOf(entity)

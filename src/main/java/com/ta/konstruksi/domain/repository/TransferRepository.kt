@@ -31,7 +31,10 @@ interface TransferRepository {
      */
     suspend fun confirmReceiveAtomic(idTransfer: String, idProyekPenerima: String): Boolean
 
-    /** Pembatalan atomik (guard status + kembalikan stok + set DIBATALKAN). @return false bila ditolak. */
+    /**
+     * Pembatalan atomik oleh penerima (guard status + set DIBATALKAN). Stok proyek asal dipulihkan
+     * oleh perangkat pengirim saat sinkron. @return false bila ditolak.
+     */
     suspend fun cancelAtomic(idTransfer: String): Boolean
 
     suspend fun getPendingTransfer(): List<TransferProyek>

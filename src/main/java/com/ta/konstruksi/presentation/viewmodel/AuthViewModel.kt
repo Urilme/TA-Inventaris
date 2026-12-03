@@ -6,6 +6,7 @@ import com.ta.konstruksi.domain.model.UserSession
 import com.ta.konstruksi.domain.repository.AuthRepository
 import com.ta.konstruksi.domain.usecase.auth.LoginUseCase
 import com.ta.konstruksi.domain.usecase.auth.LogoutUseCase
+import com.ta.konstruksi.sync.SyncScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +24,8 @@ sealed interface AuthUiState {
 class AuthViewModel @Inject constructor(
     private val loginUseCase: LoginUseCase,
     private val logoutUseCase: LogoutUseCase,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val syncScheduler: SyncScheduler
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
@@ -45,7 +47,13 @@ class AuthViewModel @Inject constructor(
             _uiState.value = AuthUiState.Loading
             try {
                 loginUseCase(username, password).fold(
-                    onSuccess = { _uiState.value = AuthUiState.Success(it) },
+                    onSuccess = {
+                        // Sinkronisasi awal langsung setelah sesi tersimpan, agar Dashboard tidak
+                        // menunggu pemicu lain (periodik/backoff). REPLACE menggantikan retry lama
+                        // yang gagal saat belum login; bila luring, tertunda sampai jaringan ada.
+                        syncScheduler.requestSync()
+                        _uiState.value = AuthUiState.Success(it)
+                    },
                     onFailure = { _uiState.value = AuthUiState.Error(it.message ?: "Login gagal") }
                 )
             } catch (e: Exception) {

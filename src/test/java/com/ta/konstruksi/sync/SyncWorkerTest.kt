@@ -19,6 +19,8 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
+import org.junit.experimental.categories.Category
+import com.ta.konstruksi.kelompok.KelompokKetahanan
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
@@ -36,12 +38,14 @@ class SyncWorkerTest {
 
     private fun buatWorker(
         useCase: TriggerSyncUseCase,
-        runAttemptCount: Int
+        runAttemptCount: Int,
+        adaSesi: Boolean = true
     ): SyncWorker {
         val context = ApplicationProvider.getApplicationContext<Context>()
         // Notifikasi transfer masuk tak relevan bagi keputusan retry — sesi null → jalur notify
         // short-circuit. Dependensi diberi mock relaxed.
         val auth = mockk<AuthRepository>(relaxed = true)
+        coEvery { auth.getLocalSession() } returns (if (adaSesi) com.ta.konstruksi.testutil.userSession() else null)
         val transfer = mockk<TransferRepository>(relaxed = true)
         val notifier = mockk<TransferNotifier>(relaxed = true)
         val syncRepo = mockk<SyncRepository>(relaxed = true)   // hasPendingSync() → false (default)
@@ -60,6 +64,7 @@ class SyncWorkerTest {
     }
 
     @Test
+    @Category(KelompokKetahanan::class)
     fun `doWork mengembalikan retry saat sync gagal dan percobaan belum mencapai batas`() = runBlocking {
         val gagal = mockk<TriggerSyncUseCase>()
         coEvery { gagal.invoke() } returns Result.failure(RuntimeException("koneksi lambat/timeout"))
@@ -71,6 +76,7 @@ class SyncWorkerTest {
     }
 
     @Test
+    @Category(KelompokKetahanan::class)
     fun `doWork mengembalikan failure setelah tiga kali percobaan gagal`() = runBlocking {
         val gagal = mockk<TriggerSyncUseCase>()
         coEvery { gagal.invoke() } returns Result.failure(RuntimeException("koneksi lambat/timeout"))
@@ -82,10 +88,23 @@ class SyncWorkerTest {
     }
 
     @Test
+    @Category(KelompokKetahanan::class)
     fun `doWork mengembalikan success saat sync berhasil`() = runBlocking {
         val sukses = mockk<TriggerSyncUseCase>()
         coEvery { sukses.invoke() } returns Result.success(Unit)
         val worker = buatWorker(sukses, runAttemptCount = 0)
+
+        val result = worker.doWork()
+
+        assertThat(result).isInstanceOf(ListenableWorker.Result.Success::class.java)
+    }
+
+    @Test
+    @Category(KelompokKetahanan::class)
+    fun `doWork selesai tanpa retry saat belum ada sesi login`() = runBlocking {
+        val gagal = mockk<TriggerSyncUseCase>()
+        coEvery { gagal.invoke() } returns Result.failure(RuntimeException("belum login"))
+        val worker = buatWorker(gagal, runAttemptCount = 0, adaSesi = false)
 
         val result = worker.doWork()
 

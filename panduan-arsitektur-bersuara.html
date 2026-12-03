@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jalur Data TA-Inventaris: panduan arsitektur bersuara</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --beton:#E6E4DF; --beton-2:#DAD7D0; --kertas:#F3F2EE;
+  --tinta:#1C2733; --tinta-2:#4A5563; --garis:#B9B6AE;
+  --helm:#E8A317; --helm-gelap:#8A5D00;
+  --biru:#2F5D8A; --hijau:#3B7D4F;
+  --display:"Archivo", "Arial Narrow", system-ui, sans-serif;
+  --body:"IBM Plex Sans", system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--beton);color:var(--tinta);font:16px/1.6 var(--body);
+  background-image:linear-gradient(var(--beton-2) 1px,transparent 1px),linear-gradient(90deg,var(--beton-2) 1px,transparent 1px);
+  background-size:32px 32px;}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--biru);outline-offset:2px}
+
+header.top{padding:28px 32px 18px;border-bottom:2px solid var(--tinta);background:var(--kertas)}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tinta-2)}
+h1{font-family:var(--display);font-stretch:72%;font-weight:800;font-size:clamp(34px,5vw,56px);line-height:.95;margin:8px 0 6px;letter-spacing:-.01em}
+h1 em{font-style:normal;color:var(--helm-gelap)}
+.lead{margin:0;max-width:62ch;color:var(--tinta-2)}
+
+nav.fitur{display:flex;gap:0;flex-wrap:wrap;border-bottom:2px solid var(--tinta);background:var(--kertas)}
+nav.fitur button{border:0;border-right:1px solid var(--garis);background:transparent;padding:12px 18px;cursor:pointer;text-align:left;min-width:120px}
+nav.fitur button .k{display:block;font:700 13px/1 var(--mono);color:var(--tinta-2)}
+nav.fitur button .j{display:block;font-family:var(--display);font-stretch:85%;font-weight:600;font-size:15px;line-height:1.2;margin-top:4px}
+nav.fitur button[aria-selected="true"]{background:var(--tinta);color:var(--kertas)}
+nav.fitur button[aria-selected="true"] .k{color:var(--helm)}
+nav.fitur button:hover:not([aria-selected="true"]){background:var(--beton)}
+
+main{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:0;min-height:calc(100vh - 220px)}
+
+/* ---- Poros jalur data (signature) ---- */
+.poros{border-right:2px solid var(--tinta);background:var(--kertas);padding:22px 20px 22px 26px;position:relative}
+.poros h2{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tinta-2);margin:0 0 14px}
+.lantai-list{list-style:none;margin:0;padding:0;position:relative}
+.lantai-list::before{content:"";position:absolute;left:13px;top:18px;bottom:18px;width:2px;background:repeating-linear-gradient(var(--garis) 0 6px,transparent 6px 11px)}
+.lantai{position:relative;display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:center;padding:9px 0;min-height:58px}
+.lantai .titik{width:28px;height:28px;border:2px solid var(--tinta);background:var(--kertas);border-radius:50%;z-index:1;transition:background .25s,border-color .25s}
+.lantai .nm{font-family:var(--display);font-stretch:80%;font-weight:700;font-size:17px;line-height:1.1}
+.lantai .fd{font:12px/1.3 var(--mono);color:var(--tinta-2)}
+.lantai.dilewati .titik{background:var(--tinta)}
+.lantai.aktif .titik{border-color:var(--helm-gelap);background:var(--helm)}
+.lantai.aktif .nm{color:var(--tinta)}
+.lantai:not(.aktif):not(.dilewati) .nm{color:var(--tinta-2)}
+.paket{position:absolute;left:-14px;width:12px;height:12px;background:var(--helm);border:2px solid var(--tinta);transform:rotate(45deg);transition:top .55s cubic-bezier(.6,.05,.3,1);z-index:2}
+.jejak{margin-top:18px;border-top:1px solid var(--garis);padding-top:12px;font:12px/1.5 var(--mono);color:var(--tinta-2)}
+.jejak b{color:var(--tinta)}
+
+/* ---- Panel langkah ---- */
+.panel{padding:26px 32px 40px;min-width:0}
+.kepala-fitur h2{font-family:var(--display);font-stretch:75%;font-weight:800;font-size:30px;line-height:1;margin:0}
+.kepala-fitur p{margin:6px 0 0;color:var(--tinta-2)}
+
+.kontrol{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px -32px 0;padding:12px 32px;background:var(--tinta);color:var(--kertas)}
+.kontrol button{border:1.5px solid var(--kertas);background:transparent;color:var(--kertas);padding:8px 14px;cursor:pointer;font-weight:600}
+.kontrol button.utama{background:var(--helm);border-color:var(--helm);color:var(--tinta);min-width:150px}
+.kontrol button:disabled{opacity:.35;cursor:not-allowed}
+.kontrol label{font-size:14px;display:flex;align-items:center;gap:6px}
+.kontrol select{background:var(--tinta);border:1px solid var(--garis);color:var(--kertas);padding:5px 6px;max-width:220px}
+.kontrol .posisi{margin-left:auto;font:500 14px/1 var(--mono);color:var(--helm)}
+
+.kartu{margin-top:22px;background:var(--kertas);border:2px solid var(--tinta);box-shadow:6px 6px 0 var(--tinta)}
+.kartu .strip{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--garis);font:13px/1.3 var(--mono);color:var(--tinta-2)}
+.kartu .strip .lap{color:var(--tinta);font-weight:500}
+.kartu .isi{padding:18px 22px 22px}
+.kartu h3{font-family:var(--display);font-stretch:85%;font-weight:700;font-size:25px;line-height:1.15;margin:0 0 10px}
+.narasi{font-size:17px;max-width:70ch;margin:0}
+.narasi .kata-aktif{background:var(--helm);box-shadow:0 0 0 2px var(--helm)}
+.aturan{margin:16px 0 0;padding:10px 14px;border-left:6px solid var(--helm);background:#FBF3DF;font-weight:500}
+.aturan::before{content:"Aturan bisnis";display:block;font:600 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--helm-gelap);margin-bottom:6px}
+pre.kode{margin:16px 0 0;padding:14px 16px;background:#16202B;color:#E5E9EE;font:13.5px/1.55 var(--mono);overflow-x:auto;border-left:6px solid var(--biru);tab-size:4}
+.kode .kw{color:#F2C46D}.kode .st{color:#9FD39B}.kode .cm{color:#8A96A3;font-style:italic}.kode .an{color:#7FB6E6}
+
+.daftar-langkah{list-style:none;margin:26px 0 0;padding:0;border-top:2px solid var(--tinta)}
+.daftar-langkah li{border-bottom:1px solid var(--garis)}
+.daftar-langkah button{width:100%;display:grid;grid-template-columns:40px 150px 1fr;gap:10px;text-align:left;background:transparent;border:0;padding:10px 6px;cursor:pointer;align-items:baseline}
+.daftar-langkah .no{font:600 13px/1 var(--mono);color:var(--tinta-2)}
+.daftar-langkah .ly{font:12px/1.3 var(--mono);color:var(--biru)}
+.daftar-langkah button[aria-current="step"]{background:var(--tinta);color:var(--kertas)}
+.daftar-langkah button[aria-current="step"] .no,.daftar-langkah button[aria-current="step"] .ly{color:var(--helm)}
+.daftar-langkah button:hover:not([aria-current="step"]){background:var(--beton)}
+
+.info-suara{margin-top:14px;font-size:14px;color:var(--tinta-2)}
+.info-suara.peringatan{color:#8B2E1F;font-weight:500}
+footer{padding:18px 32px;border-top:2px solid var(--tinta);background:var(--kertas);font-size:13px;color:var(--tinta-2)}
+kbd{font:12px var(--mono);border:1px solid var(--garis);border-bottom-width:2px;padding:1px 5px;background:var(--kertas);color:var(--tinta)}
+
+@media (max-width:860px){
+  main{grid-template-columns:1fr}
+  .poros{border-right:0;border-bottom:2px solid var(--tinta);padding:14px 16px}
+  .lantai-list{display:flex;overflow-x:auto;gap:6px}
+  .lantai-list::before,.paket,.jejak{display:none}
+  .lantai{grid-template-columns:1fr;min-width:118px;padding:6px 8px;border:1px solid var(--garis);min-height:0}
+  .lantai .titik{display:none}
+  .lantai.aktif{background:var(--helm);border-color:var(--tinta)}
+  .panel{padding:18px 16px 30px}
+  .kontrol{margin:16px -16px 0;padding:10px 16px}
+  .daftar-langkah button{grid-template-columns:32px 1fr}
+  .daftar-langkah .ly{display:none}
+  header.top{padding:20px 16px 14px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="eyebrow">TA-Inventaris · panduan belajar mandiri</div>
+  <h1>Jalur data, <em>lapis demi lapis</em></h1>
+  <p class="lead">Ikuti satu aksi mandor dari layar HP sampai ke Firestore. Setiap langkah menunjukkan lapisan yang dilewati, kode aslinya, dan aturan bisnis yang berlaku. Tekan <b>Putar narasi</b> untuk mendengarkan penjelasannya.</p>
+</header>
+
+<nav class="fitur" role="tablist" aria-label="Pilih fitur" id="navFitur"></nav>
+
+<main>
+  <aside class="poros" aria-label="Lapisan arsitektur">
+    <h2>Lapisan yang dilewati</h2>
+    <ol class="lantai-list" id="lantaiList"><li class="paket" id="paket" aria-hidden="true"></li></ol>
+    <div class="jejak" id="jejak"></div>
+  </aside>
+
+  <section class="panel">
+    <div class="kepala-fitur"><h2 id="judulFitur"></h2><p id="ringkasFitur"></p></div>
+
+    <div class="kontrol" role="group" aria-label="Kontrol narasi">
+      <button id="btnPrev" aria-label="Langkah sebelumnya">◀ Sebelumnya</button>
+      <button id="btnPlay" class="utama">▶ Putar narasi</button>
+      <button id="btnNext" aria-label="Langkah berikutnya">Berikutnya ▶</button>
+      <label><input type="checkbox" id="chkAuto" checked> Lanjut otomatis</label>
+      <label>Kecepatan
+        <select id="selSpeed"><option value="0.8">0,8×</option><option value="0.95" selected>1×</option><option value="1.15">1,2×</option><option value="1.35">1,5×</option></select>
+      </label>
+      <label>Suara <select id="selVoice"></select></label>
+      <span class="posisi" id="posisi" aria-live="polite"></span>
+    </div>
+
+    <article class="kartu" id="kartu" aria-live="polite">
+      <div class="strip"><span class="lap" id="kLayer"></span><span id="kFile"></span></div>
+      <div class="isi">
+        <h3 id="kJudul"></h3>
+        <p class="narasi" id="kNarasi"></p>
+        <p class="aturan" id="kAturan" hidden></p>
+        <pre class="kode" id="kKode"></pre>
+      </div>
+    </article>
+    <p class="info-suara" id="infoSuara"></p>
+
+    <ol class="daftar-langkah" id="daftarLangkah" aria-label="Semua langkah fitur ini"></ol>
+  </section>
+</main>
+
+<footer>Pintasan: <kbd>Spasi</kbd> putar/jeda · <kbd>←</kbd> <kbd>→</kbd> pindah langkah. Potongan kode diambil dari repositori <code>TA-Inventaris</code> dan diringkas; tanda <code>...</code> menandai bagian yang dihilangkan.</footer>
+
+<script>
+// Data langkah per fitur. layer: ui | vm | uc | repo | room | sync | cloud
+const LAYERS = [
+  { id: "ui",    nama: "Layar (Compose)",        folder: "presentation/ui",      peran: "Yang dilihat dan disentuh mandor" },
+  { id: "vm",    nama: "ViewModel",              folder: "presentation/viewmodel", peran: "Pengatur status layar" },
+  { id: "uc",    nama: "Use Case",               folder: "domain/usecase",       peran: "Tempat aturan bisnis" },
+  { id: "repo",  nama: "Repository",             folder: "data/repository",      peran: "Penghubung ke penyimpanan" },
+  { id: "room",  nama: "Room (SQLite di HP)",     folder: "data/local",           peran: "Buku catatan di perangkat" },
+  { id: "sync",  nama: "WorkManager",            folder: "sync",                 peran: "Kurir sinkronisasi" },
+  { id: "cloud", nama: "Firebase (awan)",        folder: "data/remote",          peran: "Arsip pusat" }
+];
+
+const FITUR = [
+{
+  id: "peta", kode: "Peta", judul: "Peta arsitektur",
+  ringkas: "Tujuh lapisan yang dilewati setiap data, dari layar sampai awan.",
+  langkah: [
+    { layer: "ui", file: "presentation/ui/…Screen.kt", judul: "Layar hanya menampilkan dan meneruskan",
+      narasi: "Kita mulai dari lapisan paling atas, yaitu layar. Semua layar ditulis dengan Jetpack Compose, tanpa file XML. Tugas layar cuma dua: menampilkan data dan meneruskan ketukan mandor ke ViewModel. Layar tidak pernah memutuskan apakah stok cukup atau tidak. Keputusan seperti itu selalu ada di lapisan bawah.",
+      kode: `// MutasiScreen.kt: layar hanya meneruskan isian form
+mutasiViewModel.recordMutasi(
+    skuId = itemToConfirm.sku_id,
+    jenis = jenis,
+    jumlah = jumlah,
+    kondisi = if (isAlat) kondisi else null,
+    ...
+)` },
+    { layer: "vm", file: "presentation/viewmodel/…ViewModel.kt", judul: "ViewModel menyimpan status layar",
+      narasi: "Lapisan kedua adalah ViewModel. Ia menyimpan status layar, misalnya sedang memuat, berhasil, atau gagal, dalam bentuk StateFlow. Layar berlangganan ke status itu, jadi begitu status berubah, tampilan ikut berubah sendiri. ViewModel juga bertahan saat layar diputar, sehingga isian tidak hilang.",
+      kode: `sealed interface MutasiUiState {
+    object Idle : MutasiUiState
+    object Loading : MutasiUiState
+    object Success : MutasiUiState
+    data class Error(val message: String) : MutasiUiState
+}` },
+    { layer: "uc", file: "domain/usecase/…UseCase.kt", judul: "Use case memegang aturan bisnis",
+      narasi: "Lapisan ketiga adalah use case, dan ini jantung bisnis logika. Di sinilah aturan seperti: penanggung jawab wajib diisi, kondisi barang wajib untuk kategori alat, dan stok tidak boleh minus. Use case tidak tahu data disimpan di mana. Ia cukup bicara dengan repository lewat antarmuka.",
+      aturan: "Aturan bisnis ditulis sekali di use case, sehingga berlaku sama dari layar mana pun.",
+      kode: `if (penanggungjawab.isBlank()) {
+    return Result.failure(
+        IllegalArgumentException("Penanggung jawab wajib diisi"))
+}` },
+    { layer: "repo", file: "data/repository/…RepositoryImpl.kt", judul: "Repository memilih sumber data",
+      narasi: "Lapisan keempat adalah repository. Ia menerjemahkan permintaan dari use case menjadi operasi nyata ke database lokal. Repository juga menambahkan konteks, misalnya menyaring data hanya untuk proyek aktif mandor. Antarmukanya ada di folder domain, implementasinya di folder data, dan Hilt yang menyambungkan keduanya.",
+      kode: `// Katalog disaring ke proyek aktif
+override fun getAllKatalog(): Flow<List<MasterKatalog>> =
+    flow { emit(proyekAktif()) }
+        .flatMapLatest { proyek ->
+            katalogDao.getAllKatalog(proyek)
+                .map { list -> list.map { it.toDomain() } }
+        }` },
+    { layer: "room", file: "data/local/dao, entity", judul: "Room adalah buku catatan di HP",
+      narasi: "Lapisan kelima adalah Room, yaitu database SQLite di dalam HP. Semua operasi tulis selesai di sini lebih dulu, dengan status PENDING. Inilah inti offline first: mandor tetap bisa bekerja tanpa sinyal. Room juga yang menjaga integritas data lewat foreign key dan transaksi atomik.",
+      aturan: "Data selalu ditulis ke Room dulu. Awan hanya salinan yang menyusul.",
+      kode: `@Transaction
+open suspend fun recordMutasiAtomic(
+    mutasi: LogMutasiEntity, delta: Int
+): Boolean { ... }` },
+    { layer: "sync", file: "sync/worker/SyncWorker.kt", judul: "WorkManager mengantar data",
+      narasi: "Lapisan keenam adalah WorkManager, kurir yang berjalan di latar belakang. Ia hanya berangkat kalau ada koneksi internet. Tugasnya mengirim data berstatus PENDING ke awan, lalu mengambil pembaruan dari awan. Kalau gagal, ia mencoba lagi dengan jeda yang makin panjang.",
+      kode: `Constraints.Builder()
+    .setRequiredNetworkType(NetworkType.CONNECTED)
+    .build()` },
+    { layer: "cloud", file: "data/remote/FirestoreDataSource.kt", judul: "Firebase adalah arsip pusat",
+      narasi: "Lapisan terakhir adalah Firebase. Firebase Authentication memeriksa login, dan Cloud Firestore menyimpan lima koleksi pusat: users, katalog, mutasi, transfer, dan proyek. Di sinilah data dari semua HP mandor bertemu, dan dari sini juga website admin membaca data.",
+      kode: `firestore/
+├── users/{id_mandor}
+├── katalog/{sku_id}
+├── mutasi/{id_transaksi}
+├── transfer/{id_transfer}
+└── proyek/{id_proyek}` }
+  ]
+},
+{
+  id: "f1", kode: "F1", judul: "Autentikasi & sesi luring",
+  ringkas: "Login dengan username, sesi disimpan di HP agar tetap bisa masuk tanpa sinyal.",
+  langkah: [
+    { layer: "ui", file: "presentation/ui/auth/LoginScreen.kt", judul: "Mandor menekan Masuk",
+      narasi: "Mandor mengetik username dan kata sandi, lalu menekan tombol Masuk. Layar login tidak memeriksa apa pun. Ia langsung meneruskan kedua isian itu ke AuthViewModel.",
+      kode: `onClick = { viewModel.login(username, password) }` },
+    { layer: "vm", file: "presentation/viewmodel/AuthViewModel.kt", judul: "Status berubah jadi memuat",
+      narasi: "AuthViewModel mengubah status menjadi Loading, sehingga layar menampilkan indikator memuat. Lalu ia memanggil LoginUseCase. Hasilnya nanti diubah menjadi status Success yang membawa data sesi, atau Error yang membawa pesan kesalahan.",
+      kode: `fun login(username: String, password: String) {
+    viewModelScope.launch {
+        _uiState.value = AuthUiState.Loading
+        loginUseCase(username, password).fold(
+            onSuccess = { _uiState.value = AuthUiState.Success(it) },
+            onFailure = { _uiState.value = AuthUiState.Error(it.message ?: "Login gagal") }
+        )
+    }
+}` },
+    { layer: "uc", file: "domain/usecase/auth/LoginUseCase.kt", judul: "Aturan: isian tidak boleh kosong",
+      narasi: "LoginUseCase menjalankan aturan pertama: username dan kata sandi tidak boleh kosong. Kalau salah satunya kosong, proses berhenti di sini dan tidak pernah menyentuh jaringan.",
+      aturan: "Username dan kata sandi wajib diisi.",
+      kode: `if (username.isBlank() || password.isBlank()) {
+    return Result.failure(IllegalArgumentException(
+        "Username dan kata sandi tidak boleh kosong"))
+}
+return authRepository.login(username, password)` },
+    { layer: "repo", file: "data/repository/AuthRepositoryImpl.kt", judul: "Username diubah jadi email sintetis",
+      narasi: "Di repository, username dirapikan: spasi dibuang dan huruf dijadikan kecil. Username tidak boleh mengandung tanda at atau spasi. Karena Firebase hanya mengenal email dan kata sandi, username diubah menjadi email sintetis, misalnya budi menjadi budi at skn dot app. Mandor tidak pernah melihat email ini.",
+      aturan: "Mandor login dengan username. Email sintetis hanya dipakai di balik layar.",
+      kode: `val usernameBersih = username.trim().lowercase()
+if (usernameBersih.contains('@') ||
+    usernameBersih.any { it.isWhitespace() }) {
+    return Result.failure(IllegalArgumentException("Username tidak valid"))
+}
+val email = usernameToEmail(usernameBersih) // "budi@skn.app"
+firebaseAuth.signInWithEmailAndPassword(email, password).await()` },
+    { layer: "cloud", file: "Firebase Auth + users/{uid}", judul: "Firebase memeriksa dan memberi profil",
+      narasi: "Firebase Authentication memeriksa kata sandi. Kalau cocok, aplikasi mengambil profil mandor dari dokumen users di Firestore: nama, peran, dan proyek yang ditugaskan admin. Kalau profil gagal diambil, login tetap berhasil dengan nilai cadangan.",
+      kode: `val profil = runCatching {
+    firestore.fetchUserProfile(user.uid)
+}.getOrNull()
+val idProyek = profil?.idProyek?.takeIf { it.isNotBlank() }
+    ?: existing?.id_proyek?.takeIf { it.isNotBlank() }
+    ?: Constants.DEFAULT_PROYEK` },
+    { layer: "room", file: "data/local/dao/UserSessionDao.kt", judul: "Sesi dan hash sandi disimpan di HP",
+      narasi: "Setelah login daring berhasil, sesi disimpan ke tabel user session di Room. Kata sandi tidak disimpan. Yang disimpan hanya hash PBKDF2 dengan salt acak dan seratus dua puluh ribu iterasi. Hash inilah yang nanti dipakai untuk login saat tidak ada sinyal.",
+      aturan: "Kata sandi asli tidak pernah disimpan di HP, hanya hash-nya.",
+      kode: `val verifier = PasswordHasher.hash(password) // PBKDF2, 120.000 iterasi
+userSessionDao.upsert(
+    session.toEntity().copy(
+        pw_hash = verifier.hashB64,
+        pw_salt = verifier.saltB64
+    )
+)` },
+    { layer: "repo", file: "data/repository/AuthRepositoryImpl.kt", judul: "Jalur luring saat tidak ada sinyal",
+      narasi: "Bagaimana kalau tidak ada sinyal? Firebase melempar FirebaseNetworkException, dan repository beralih ke login luring. Sesi lokal dipakai kalau username-nya cocok dan kata sandinya lolos pemeriksaan hash. Kalau HP belum pernah login daring sama sekali, mandor diminta mencari internet dulu.",
+      aturan: "Login pertama wajib daring. Login berikutnya boleh luring.",
+      kode: `} catch (e: FirebaseNetworkException) {
+    loginLuring(usernameBersih, password)
+}
+
+if (lokal == null || !lokal.username.equals(username, true))
+    return Result.failure(Exception(
+        "Tidak ada koneksi. Login pertama memerlukan internet."))
+if (punyaVerifier &&
+    !PasswordHasher.verify(password, lokal.pw_salt, lokal.pw_hash))
+    return Result.failure(Exception("Username atau kata sandi salah"))` },
+    { layer: "vm", file: "AuthViewModel.kt + AuthRepositoryImpl.kt", judul: "Buka aplikasi dan logout",
+      narasi: "Setiap aplikasi dibuka, AuthViewModel memeriksa apakah ada sesi di Room. Kalau ada, layar login dilewati. Sesi ini tidak punya masa kedaluwarsa, karena mandor bisa bekerja luring berhari-hari. Sesi baru hilang kalau mandor logout, yang menghapus sesi Firebase dan baris sesi di Room.",
+      kode: `init {
+    viewModelScope.launch {
+        _startupLoggedIn.value = authRepository.getLocalSession() != null
+    }
+}
+
+override suspend fun logout() {
+    firebaseAuth.signOut()
+    userSessionDao.clearSession()
+}` }
+  ]
+},
+{
+  id: "f2", kode: "F2", judul: "Katalog & dashboard luring",
+  ringkas: "Menambah barang dan menampilkan ringkasan stok, seluruhnya dari database di HP.",
+  langkah: [
+    { layer: "ui", file: "presentation/ui/katalog/TambahKatalogScreen.kt", judul: "Mandor menyimpan barang baru",
+      narasi: "Di layar Tambah Katalog, mandor mengisi kategori, nama barang, satuan, dan stok minimum, lalu menyimpan. Layar meneruskan isian itu ke KatalogViewModel, bersama kode SKU yang sudah dibuat.",
+      kode: `viewModel.tambahKatalog(kategori, namaBarang, satuan, 0, stokMinimum, generatedSku)` },
+    { layer: "vm", file: "presentation/viewmodel/KatalogViewModel.kt", judul: "SKU dibuat dari UUID",
+      narasi: "Barang konstruksi sering tidak punya nomor seri, misalnya semen atau pipa. Karena itu setiap barang diberi SKU dari UUID acak, contohnya SKU tanda hubung A3F9 dan seterusnya. ViewModel menyimpan barang lewat repository, lalu meminta sinkronisasi. Kalau sedang luring, permintaan itu hanya menunggu.",
+      aturan: "Setiap barang punya SKU unik dari UUID, walau tanpa nomor seri fisik.",
+      kode: `fun generateSkuId(): String =
+    "SKU-\${UUID.randomUUID().toString().take(8).uppercase()}"
+
+katalogRepository.upsertKatalog(MasterKatalog(sku_id = skuId, ...))
+syncScheduler.requestSync() // jalan bila online, ditunda bila luring` },
+    { layer: "repo", file: "data/repository/KatalogRepositoryImpl.kt", judul: "Barang dicap proyek aktif",
+      narasi: "Repository mencap barang dengan proyek aktif mandor, supaya barang hanya muncul di katalog proyek itu. Sebelum menyimpan, repository memastikan baris proyeknya sudah ada di tabel proyek, karena katalog punya foreign key ke proyek.",
+      kode: `val stamped = if (item.id_proyek.isBlank())
+    item.copy(id_proyek = proyekAktif()) else item
+katalogDao.ensureProyekAda(stamped.id_proyek, namaFallback)
+katalogDao.upsert(stamped.toEntity())` },
+    { layer: "room", file: "data/local/entity/MasterKatalogEntity.kt", judul: "Tersimpan dengan status PENDING",
+      narasi: "Barang masuk ke tabel master katalog dengan status PENDING, artinya belum terkirim ke awan. Tabel ini punya foreign key ke tabel proyek dengan aturan RESTRICT: proyek tidak bisa dihapus selama masih punya barang.",
+      aturan: "Katalog tidak boleh menunjuk ke proyek yang tidak ada (FK ON DELETE RESTRICT).",
+      kode: `@Entity(
+    tableName = "master_katalog",
+    foreignKeys = [ForeignKey(
+        entity = ProyekEntity::class,
+        parentColumns = ["id_proyek"],
+        childColumns = ["id_proyek"],
+        onDelete = ForeignKey.RESTRICT
+    )]
+)
+data class MasterKatalogEntity(
+    @PrimaryKey val sku_id: String,
+    ...
+    val sync_status: String = "PENDING",
+    val local_timestamp: Long = System.currentTimeMillis()
+)` },
+    { layer: "vm", file: "KatalogViewModel.kt + MasterKatalogDao.kt", judul: "Daftar katalog ikut berubah sendiri",
+      narasi: "Bagaimana daftar katalog tahu ada barang baru? DAO mengembalikan Flow, yaitu aliran data yang terus mengabari setiap kali tabel berubah. ViewModel mengubahnya menjadi StateFlow, dan layar ikut memperbarui dirinya. Tidak ada tombol muat ulang, dan tidak ada panggilan jaringan.",
+      kode: `// DAO
+@Query("SELECT * FROM master_katalog WHERE id_proyek = :idProyek ORDER BY nama_barang ASC")
+abstract fun getAllKatalog(idProyek: String): Flow<List<MasterKatalogEntity>>
+
+// ViewModel
+val katalogList: StateFlow<List<MasterKatalog>> = katalogRepository
+    .getAllKatalog()
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())` },
+    { layer: "vm", file: "presentation/viewmodel/DashboardViewModel.kt", judul: "Dashboard menggabungkan empat sumber",
+      narasi: "Dashboard menggabungkan empat aliran data sekaligus: sesi, katalog, mutasi, dan transfer. Aturan stok rendah: barang yang punya stok minimum, dan stoknya sudah di bawah atau sama dengan satu setengah kali stok minimum. Tiga barang paling genting ditampilkan. Dashboard juga menghitung mutasi hari ini dan transfer yang menunggu konfirmasi.",
+      aturan: "Stok rendah = stok_minimum > 0 dan stok_lokal ≤ 1,5 × stok_minimum.",
+      kode: `combine(sessionFlow, katalogRepository.getAllKatalog(),
+        mutasiRepository.getAllMutasi(), transferRepository.getAllTransfer()
+) { session, katalogList, mutasiList, transferList ->
+    val lowStock = katalogList
+        .filter { it.stok_minimum > 0 && it.stok_lokal <= it.stok_minimum * 1.5 }
+        .sortedBy { it.stok_lokal.toDouble() / it.stok_minimum }
+        .take(3)
+    ...
+}` },
+    { layer: "vm", file: "presentation/viewmodel/KatalogViewModel.kt", judul: "Barang yang punya riwayat tidak bisa dihapus",
+      narasi: "Aturan terakhir di katalog: barang yang sudah punya riwayat mutasi tidak boleh dihapus, supaya jejak audit tidak hilang. ViewModel memeriksa dulu jumlah riwayatnya. Kalau pemeriksaan itu terlewat, foreign key RESTRICT di Room tetap menolak penghapusan sebagai jaring pengaman.",
+      aturan: "Barang dengan riwayat mutasi tidak bisa dihapus.",
+      kode: `if (katalogRepository.hasRiwayatMutasi(skuId)) {
+    _hapusState.value = HapusKatalogState.Error(
+        "Barang tidak bisa dihapus karena sudah memiliki riwayat mutasi.")
+    return@launch
+}
+...
+} catch (e: SQLiteConstraintException) { /* jaring pengaman FK */ }` }
+  ]
+},
+{
+  id: "f3", kode: "F3", judul: "Pencatatan mutasi",
+  ringkas: "Barang masuk dan keluar, dengan aturan bisnis terbanyak di seluruh aplikasi.",
+  langkah: [
+    { layer: "ui", file: "presentation/ui/mutasi/MutasiScreen.kt", judul: "Mandor mengonfirmasi mutasi",
+      narasi: "Mandor memilih barang, jenis mutasi masuk atau keluar, jumlah, lokasi, dan penanggung jawab. Pilihan kondisi barang hanya muncul kalau barangnya berkategori alat. Lokasi penggunaan hanya dikirim untuk barang keluar.",
+      kode: `mutasiViewModel.recordMutasi(
+    skuId = itemToConfirm.sku_id,
+    jenis = jenis,
+    jumlah = jumlah,
+    kondisi = if (isAlat) kondisi else null,
+    lokasiPenggunaan = if (jenis == JenisMutasi.CHECK_OUT) lokasiPenggunaan else "",
+    penanggungjawab = penanggungjawab,
+    catatan = catatan.ifBlank { null }
+)` },
+    { layer: "vm", file: "presentation/viewmodel/MutasiViewModel.kt", judul: "Identitas diisi otomatis dari sesi",
+      narasi: "MutasiViewModel mengambil id mandor dan id proyek dari sesi login, bukan dari isian. Jadi mandor tidak bisa mencatat mutasi atas nama orang lain atau proyek lain.",
+      aturan: "id_mandor dan id_proyek selalu diambil dari sesi aktif.",
+      kode: `val idMandor = _session.value?.id_mandor.orEmpty()
+val idProyek = _session.value?.id_proyek?.takeIf { it.isNotBlank() }
+    ?: Constants.DEFAULT_PROYEK
+recordMutasiUseCase(skuId = skuId, idMandor = idMandor, idProyek = idProyek, ...)` },
+    { layer: "uc", file: "domain/usecase/mutasi/RecordMutasiUseCase.kt", judul: "Aturan 1: isian wajib",
+      narasi: "Sekarang masuk ke RecordMutasiUseCase, tempat aturan bisnis utama. Aturan pertama: penanggung jawab selalu wajib. Lokasi penggunaan wajib hanya untuk barang keluar, karena barang masuk kembali ke gudang.",
+      aturan: "Penanggung jawab selalu wajib. Lokasi wajib hanya untuk CHECK_OUT.",
+      kode: `if (penanggungjawab.isBlank())
+    return Result.failure(IllegalArgumentException("Penanggung jawab wajib diisi"))
+if (jenisMutasi == JenisMutasi.CHECK_OUT && lokasiPenggunaan.isBlank())
+    return Result.failure(IllegalArgumentException("Lokasi penggunaan wajib diisi"))` },
+    { layer: "uc", file: "domain/usecase/mutasi/RecordMutasiUseCase.kt", judul: "Aturan 2: kondisi hanya untuk alat",
+      narasi: "Aturan kedua bergantung pada kategori barang. Kalau kategorinya alat, kondisi wajib diisi: baik, rusak ringan, atau rusak berat. Kalau bahan atau scaffolding, kondisi selalu dikosongkan, karena semen yang sudah dipakai tidak punya kondisi rusak ringan.",
+      aturan: "Alat → kondisi wajib. Bahan & scaffolding → kondisi null.",
+      kode: `val item = katalogRepository.getKatalogBySku(skuId)
+    ?: return Result.failure(IllegalArgumentException("Barang tidak ditemukan"))
+
+val kondisiFinal: KondisiBarang? = if (item.kategori == KategoriBarang.ALAT) {
+    kondisiBarang ?: return Result.failure(IllegalArgumentException(
+        "Kondisi barang wajib diisi untuk kategori alat"))
+} else null` },
+    { layer: "uc", file: "domain/usecase/mutasi/RecordMutasiUseCase.kt", judul: "Aturan 3: stok tidak boleh minus",
+      narasi: "Aturan ketiga: barang keluar tidak boleh melebihi stok. Pemeriksaan di sini hanya untuk memberi pesan yang ramah. Pemeriksaan yang benar-benar menjamin ada di Room nanti. Setelah lolos, dibuat catatan mutasi dengan id UUID, dan dihitung selisih stoknya: plus untuk masuk, minus untuk keluar.",
+      aturan: "CHECK_OUT tidak boleh melebihi stok_lokal.",
+      kode: `if (jenisMutasi == JenisMutasi.CHECK_OUT && item.stok_lokal < jumlah)
+    return Result.failure(IllegalStateException(
+        "Stok tidak mencukupi: \${item.stok_lokal} < \$jumlah"))
+
+val mutasi = LogMutasi(id_transaksi = UuidGenerator.generateId(), ...)
+val delta = if (jenisMutasi == JenisMutasi.CHECK_IN) jumlah else -jumlah` },
+    { layer: "repo", file: "data/repository/MutasiRepositoryImpl.kt", judul: "Repository menyiapkan transaksi",
+      narasi: "Repository memastikan proyeknya ada di tabel proyek lokal, karena log mutasi punya foreign key ke proyek. Lalu ia memanggil satu fungsi atomik di DAO yang mencatat mutasi sekaligus mengubah stok.",
+      kode: `mutasiDao.ensureProyekAda(mutasi.id_proyek, namaFallback)
+return mutasiDao.recordMutasiAtomic(mutasi.toEntity(), delta)` },
+    { layer: "room", file: "data/local/dao/LogMutasiDao.kt", judul: "Satu transaksi: baca, cek, tulis",
+      narasi: "Ini bagian terpenting untuk integritas data. Membaca stok, memeriksa, mengurangi stok, dan menyimpan log dijalankan dalam satu transaksi. Kalau dua mutasi keluar terjadi hampir bersamaan pada barang yang sama, yang kedua pasti melihat stok yang sudah dikurangi yang pertama. Jadi stok tidak mungkin minus.",
+      aturan: "Baca stok, cek, ubah stok, dan simpan log terjadi dalam satu @Transaction.",
+      kode: `@Transaction
+open suspend fun recordMutasiAtomic(mutasi: LogMutasiEntity, delta: Int): Boolean {
+    if (delta < 0) {
+        val current = getStok(mutasi.sku_id) ?: return false
+        if (current + delta < 0) return false // stok tidak cukup → batal
+    }
+    updateStok(mutasi.sku_id, delta)          // stok_lokal + delta, status PENDING
+    insert(mutasi)
+    return true
+}` },
+    { layer: "uc", file: "domain/usecase/mutasi/RecordMutasiUseCase.kt", judul: "Penyimpanan penuh tidak membuat crash",
+      narasi: "Kalau memori HP penuh, Room bisa gagal menulis. Use case menangkap kegagalan itu dan mengubahnya menjadi pesan galat, bukan membuat aplikasi tertutup paksa. Perbaikan ini lahir dari skenario pengujian nomor tiga puluh delapan yang gagal di pengujian pertama.",
+      kode: `val tersimpan = try {
+    mutasiRepository.recordMutasiWithStock(mutasi, delta)
+} catch (e: Exception) {
+    return Result.failure(IllegalStateException(
+        "Gagal menyimpan mutasi: penyimpanan perangkat mungkin penuh", e))
+}` },
+    { layer: "sync", file: "sync/SyncScheduler.kt", judul: "Berhasil, lalu antre untuk dikirim",
+      narasi: "Kalau tersimpan, ViewModel menandai status Success dan meminta sinkronisasi. SyncScheduler mendaftarkan satu pekerjaan unik ke WorkManager dengan syarat ada koneksi. Kalau sedang di blank spot, pekerjaan itu menunggu, dan berangkat sendiri begitu sinyal kembali.",
+      kode: `fun requestSync() {
+    WorkManager.getInstance(context).enqueueUniqueWork(
+        UNIQUE_SYNC_WORK,
+        ExistingWorkPolicy.REPLACE,
+        SyncWorker.buildOneTimeRequest() // syarat: NetworkType.CONNECTED
+    )
+}` }
+  ]
+},
+{
+  id: "f4", kode: "F4", judul: "Transfer aset antar proyek",
+  ringkas: "Dua sisi: proyek asal mengirim, proyek tujuan mengonfirmasi penerimaan.",
+  langkah: [
+    { layer: "ui", file: "presentation/ui/transfer/TransferScreen.kt", judul: "ID transfer dibuat sekali",
+      narasi: "Saat mandor membuka dialog konfirmasi transfer, aplikasi langsung membuat satu id transfer. Id ini dipakai ulang kalau tombol ditekan dua kali, sehingga ketukan kedua bisa dikenali sebagai duplikat.",
+      aturan: "Satu dialog = satu id transfer. Ketukan ganda tidak membuat transfer ganda.",
+      kode: `idTransfer = viewModel.generateTransferId()   // sekali per pembukaan dialog
+...
+viewModel.createTransfer(item, proyekTujuan.trim(), jumlah, proyekAsal, idTransfer)` },
+    { layer: "vm", file: "presentation/viewmodel/TransferViewModel.kt", judul: "Penjaga di ViewModel",
+      narasi: "TransferViewModel punya dua penjaga. Pertama, penanda sibuk, supaya ketukan cepat berikutnya diabaikan. Kedua, proyek tujuan tidak boleh sama dengan proyek asal. Lalu dibuat data transfer berstatus dalam perjalanan, lengkap dengan salinan nama, kategori, dan satuan barang, supaya proyek penerima bisa menampilkannya walau tidak punya katalog proyek asal.",
+      aturan: "Proyek tujuan ≠ proyek asal. Transfer membawa salinan data barang.",
+      kode: `if (_busy.value) return
+if (proyekAsal.trim().equals(proyekTujuan.trim(), ignoreCase = true)) {
+    _uiState.value = TransferUiState.Error("Proyek tujuan tidak boleh sama dengan proyek asal")
+    return
+}
+val transfer = TransferProyek(
+    id_transfer = idTransfer, nama_barang = item.nama_barang,
+    kategori = item.kategori, satuan = item.satuan, ...,
+    status_transfer = StatusTransfer.IN_TRANSIT, sync_status = SyncStatus.PENDING)` },
+    { layer: "room", file: "data/local/dao/TransferProyekDao.kt", judul: "Transfer dibuat secara atomik",
+      narasi: "Di DAO, pembuatan transfer berjalan dalam satu transaksi. Kalau id-nya sudah ada, hasilnya DUPLIKAT dan stok tidak dikurangi lagi. Kalau stok kurang, hasilnya STOK KURANG. Kalau lolos, stok proyek asal dikurangi dan transfer disimpan.",
+      aturan: "Cek duplikat → cek stok → kurangi stok → simpan, dalam satu transaksi.",
+      kode: `@Transaction
+open suspend fun buatTransferAtomik(t: TransferProyekEntity): HasilBuatTransfer {
+    if (getById(t.id_transfer) != null) return HasilBuatTransfer.DUPLIKAT
+    val stok = stokKatalog(t.sku_id) ?: return HasilBuatTransfer.STOK_KURANG
+    if (stok < t.jumlah) return HasilBuatTransfer.STOK_KURANG
+    tambahStokKatalog(t.sku_id, -t.jumlah)   // kurangi stok proyek asal
+    insert(t)
+    return HasilBuatTransfer.SUKSES
+}` },
+    { layer: "cloud", file: "FirestoreDataSource.pullTransfer + TransferNotifier", judul: "Sampai ke HP proyek tujuan",
+      narasi: "Saat ada sinyal, transfer dikirim ke koleksi transfer di Firestore. HP mandor di proyek tujuan menariknya saat sinkronisasi, dengan menyaring nama proyek tujuan. Setelah itu muncul notifikasi aset masuk. Notifikasi hanya muncul sekali per transfer.",
+      kode: `// pull: dua kueri (proyek_tujuan, lalu proyek_asal), digabung & didedup
+// notifikasi: hanya id_transfer yang belum pernah diberi tahu
+val baru = incoming.filter { it.id_transfer !in sudah }
+"Aset masuk" to "\${t.nama_barang} ×\${t.jumlah} dari \${t.proyek_asal}"` },
+    { layer: "vm", file: "presentation/viewmodel/TransferViewModel.kt", judul: "Penerima menekan Konfirmasi Terima",
+      narasi: "Di layar detail transfer, mandor penerima menekan Konfirmasi Terima. ViewModel menolak kalau statusnya sudah bukan dalam perjalanan. Kalau masih, ia memanggil fungsi konfirmasi atomik dengan proyek penerima dari sesi.",
+      kode: `if (transfer.status_transfer != StatusTransfer.IN_TRANSIT) {
+    _uiState.value = TransferUiState.Error("Transfer sudah ... tidak bisa dikonfirmasi")
+    return
+}
+val berhasil = transferRepository.confirmReceiveAtomic(transfer.id_transfer, proyekPenerima)` },
+    { layer: "room", file: "data/local/dao/TransferProyekDao.kt", judul: "Stok masuk ke katalog penerima",
+      narasi: "Konfirmasi juga berjalan dalam satu transaksi. Status diperiksa ulang harus masih dalam perjalanan. Lalu dicari barang dengan nama yang sama di katalog proyek penerima. Kalau ada, stoknya ditambah. Kalau belum ada, dibuat barang baru dengan SKU baru. Terakhir status menjadi SELESAI, dan waktunya diperbarui supaya perubahan ini menang saat disinkronkan.",
+      aturan: "Hanya transfer IN_TRANSIT yang bisa dikonfirmasi, dan stok bertambah tepat sekali.",
+      kode: `@Transaction
+open suspend fun konfirmasiTerimaAtomik(idTransfer: String, idProyekPenerima: String,
+                                         now: Long, skuBaru: String): Boolean {
+    val t = getById(idTransfer) ?: return false
+    if (t.status_transfer != "IN_TRANSIT") return false
+    val existing = cariKatalogProyekNama(idProyekPenerima, t.nama_barang)
+    if (existing != null) tambahStokKatalog(existing.sku_id, t.jumlah)
+    else insertKatalog(MasterKatalogEntity(sku_id = skuBaru, ...))
+    updateStatus(idTransfer, "SELESAI", now)
+    return true
+}` },
+    { layer: "room", file: "data/local/dao/TransferProyekDao.kt", judul: "Pembatalan mengembalikan stok",
+      narasi: "Kalau transfer salah kirim, transfer bisa dibatalkan selama masih dalam perjalanan. Stok dikembalikan ke proyek asal, dan status menjadi DIBATALKAN. Transfer yang sudah SELESAI tidak bisa dibatalkan.",
+      aturan: "Batal hanya saat IN_TRANSIT. Stok kembali ke proyek asal.",
+      kode: `@Transaction
+open suspend fun batalkanAtomik(idTransfer: String, now: Long): Boolean {
+    val t = getById(idTransfer) ?: return false
+    if (t.status_transfer != "IN_TRANSIT") return false
+    tambahStokKatalog(t.sku_id, t.jumlah)
+    updateStatus(idTransfer, "DIBATALKAN", now)
+    return true
+}` }
+  ]
+},
+{
+  id: "f5", kode: "F5", judul: "Riwayat & status sinkron",
+  ringkas: "Satu daftar gabungan mutasi dan transfer, dengan lencana status per item.",
+  langkah: [
+    { layer: "room", file: "LogMutasiDao.kt + TransferProyekDao.kt", judul: "Diambil per proyek, dibatasi jumlahnya",
+      narasi: "Riwayat diambil dari dua tabel: log mutasi dan transfer. Keduanya disaring hanya untuk proyek aktif, diurutkan dari yang terbaru, dan dibatasi seratus baris per halaman supaya tetap ringan.",
+      kode: `@Query("SELECT * FROM log_mutasi WHERE id_proyek = :proyek ORDER BY local_timestamp DESC LIMIT :limit")
+abstract fun getRiwayatMutasi(proyek: String, limit: Int): Flow<List<LogMutasiEntity>>` },
+    { layer: "vm", file: "presentation/viewmodel/RiwayatViewModel.kt", judul: "Dua daftar digabung jadi satu",
+      narasi: "RiwayatViewModel menggabungkan mutasi, transfer, katalog, dan dua filter. Katalog dipakai untuk mengganti kode SKU dengan nama barang. Semua item dibungkus menjadi RiwayatItem, lalu diurutkan berdasarkan waktu.",
+      kode: `combine(
+    mutasiRepository.getRiwayatMutasi(limit),
+    transferRepository.getRiwayatTransfer(limit),
+    katalogRepository.getAllKatalog(),
+    filterState, jenisFilter
+) { mutasiList, transferList, katalogList, filter, jenis ->
+    val namaBySku = katalogList.associate { it.sku_id to it.nama_barang }
+    ...
+    var hasil = items.sortedByDescending { it.timestamp }
+}` },
+    { layer: "vm", file: "presentation/viewmodel/RiwayatViewModel.kt", judul: "Filter status dan jenis",
+      narasi: "Mandor bisa menyaring berdasarkan status sinkron, misalnya hanya yang masih menunggu. Mandor juga bisa menyaring jenis mutasi, masuk atau keluar. Saat filter jenis aktif, transfer disembunyikan, karena transfer tidak punya jenis masuk atau keluar.",
+      kode: `if (filter != null) hasil = hasil.filter { it.syncStatus == filter }
+if (jenis != null) hasil = hasil.filter {
+    it is RiwayatItem.Mutasi && it.data.jenis_mutasi == jenis
+}` },
+    { layer: "ui", file: "presentation/ui/component/SyncStatusBadge.kt", judul: "Lencana tiga warna",
+      narasi: "Setiap item punya lencana status. PENDING berarti menunggu sinkronisasi. IN TRANSIT berarti sedang dalam perjalanan ke awan. SYNCED berarti sudah tersinkronisasi. Karena datanya dari Flow, lencana berubah warna sendiri begitu sinkronisasi selesai.",
+      kode: `SyncStatus.PENDING    -> "MENUNGGU SINKRONISASI"  // kuning
+SyncStatus.IN_TRANSIT -> "DALAM PERJALANAN"       // kuning
+SyncStatus.SYNCED     -> "TERSINKRONISASI"        // hijau` },
+    { layer: "vm", file: "presentation/viewmodel/RiwayatViewModel.kt", judul: "Tarik untuk menyegarkan",
+      narasi: "Menarik layar ke bawah mempercepat sinkronisasi, walau sinkronisasi tetap berjalan otomatis tanpa itu. Hasilnya ditampilkan lewat snackbar. Kalau luring, pesannya menegaskan data tidak hilang dan akan dikirim otomatis. Kalau daring, ViewModel menunggu sampai dua belas detik, lalu melaporkan berapa data yang terkirim.",
+      kode: `if (!isOnline) {
+    _syncFeedback.tryEmit(SyncFeedback.NoConnection)
+    syncScheduler.requestSync()
+    return
+}
+val turun = withTimeoutOrNull(SYNC_WAIT_MS) { pendingCount.first { it < sebelum } }
+_syncFeedback.tryEmit(if (turun != null) SyncFeedback.Synced(sebelum - turun)
+                      else SyncFeedback.NoConnection)` },
+    { layer: "vm", file: "presentation/viewmodel/RiwayatViewModel.kt", judul: "Muat lebih banyak",
+      narasi: "Kalau salah satu daftar penuh sampai batas, tombol muat lebih banyak muncul. Menekannya menaikkan batas seratus baris lagi, dan kueri berjalan ulang dengan batas baru.",
+      kode: `_canLoadMore.value = mutasiList.size >= limit || transferList.size >= limit
+fun loadMore() { _limit.value += PAGE_SIZE } // PAGE_SIZE = 100` }
+  ]
+},
+{
+  id: "f6", kode: "F6", judul: "Sinkronisasi (Delta Sync)",
+  ringkas: "Kurir latar belakang: kirim yang PENDING, tarik yang berubah, selesaikan konflik.",
+  langkah: [
+    { layer: "sync", file: "KonstruksiApp.kt + MainActivity.kt", judul: "Empat pemicu otomatis",
+      narasi: "Sinkronisasi dipicu empat cara, semuanya otomatis. Satu, setiap lima belas menit sekali. Dua, setiap kali ada data baru ditulis. Tiga, setiap aplikasi kembali ke layar depan. Empat, begitu koneksi pulih, karena semua pekerjaan mensyaratkan jaringan tersambung. Tidak ada tombol sinkron manual.",
+      aturan: "Sinkronisasi tidak pernah bergantung pada tombol.",
+      kode: `// KonstruksiApp.onCreate: periodik 15 menit
+WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+    Constants.SYNC_WORK_TAG, ExistingPeriodicWorkPolicy.KEEP,
+    SyncWorker.buildPeriodicRequest())
+
+// MainActivity.onStart: tiap kembali ke layar depan
+override fun onStart() { super.onStart(); syncScheduler.requestSync() }` },
+    { layer: "sync", file: "sync/worker/SyncWorker.kt", judul: "Worker berjalan dan mencoba ulang",
+      narasi: "SyncWorker menjalankan TriggerSyncUseCase. Kalau gagal, ia mencoba lagi sampai tiga kali dengan jeda eksponensial mulai tiga puluh detik. Kalau berhasil tapi antrean masih tersisa, ia menjadwalkan putaran berikutnya.",
+      kode: `override suspend fun doWork(): Result = try {
+    triggerSyncUseCase().fold(
+        onSuccess = {
+            notifyIncomingTransfer()
+            if (syncRepository.hasPendingSync()) syncScheduler.requestSync()
+            Result.success()
+        },
+        onFailure = { if (runAttemptCount < 3) Result.retry() else Result.failure() }
+    )
+} catch (e: Exception) { if (runAttemptCount < 3) Result.retry() else Result.failure() }` },
+    { layer: "uc", file: "domain/usecase/sync/TriggerSyncUseCase.kt", judul: "Urutan: kirim dulu, baru tarik",
+      narasi: "Urutannya penting. Pertama kirim dulu: katalog, lalu mutasi, lalu transfer. Setelah itu tarik: katalog dulu, baru mutasi dan transfer. Katalog ditarik lebih dulu supaya barang induknya sudah ada saat mutasi masuk, karena mutasi punya foreign key ke katalog. Registry proyek ditarik terakhir, dan kegagalannya tidak menggagalkan sinkronisasi.",
+      aturan: "PUSH sebelum PULL. Katalog sebelum mutasi.",
+      kode: `val katalogResult  = syncRepository.syncPendingKatalog()
+val mutasiResult   = syncRepository.syncPendingMutasi()
+val transferResult = syncRepository.syncPendingTransfer()
+
+val pullKatalog  = syncRepository.pullLatestKatalog()
+val pullMutasi   = syncRepository.pullLatestMutasi()
+val pullTransfer = syncRepository.pullLatestTransfer()
+
+syncRepository.pullLatestProyek() // best-effort` },
+    { layer: "repo", file: "data/repository/SyncRepositoryImpl.kt", judul: "PUSH: PENDING → IN_TRANSIT → SYNCED",
+      narasi: "Saat mengirim, diambil paling banyak lima puluh data PENDING. Semuanya ditandai IN TRANSIT dulu, supaya terlihat di layar. Lalu dikirim satu per satu. Yang berhasil menjadi SYNCED. Yang gagal dikembalikan ke PENDING, jadi tidak ada data yang hilang, dan akan dicoba lagi.",
+      aturan: "Gagal kirim = kembali PENDING. Tidak ada data yang hilang.",
+      kode: `val pending = mutasiDao.getPendingBatch(Constants.SYNC_BATCH_SIZE) // 50
+pending.forEach { mutasiDao.updateSyncStatus(it.id_transaksi, "IN_TRANSIT") }
+pending.forEach { entity ->
+    try {
+        firestore.uploadMutasi(entity, by)
+        mutasiDao.updateSyncStatus(entity.id_transaksi, "SYNCED")
+    } catch (e: Exception) {
+        mutasiDao.updateSyncStatus(entity.id_transaksi, "PENDING") // rollback
+        throw e
+    }
+}` },
+    { layer: "cloud", file: "data/remote/FirestoreDataSource.kt", judul: "Dokumen memakai id yang sama",
+      narasi: "Di Firestore, id dokumen sama dengan id UUID di HP. Jadi kalau data yang sama terkirim dua kali karena percobaan ulang, dokumennya hanya ditimpa, bukan diduplikasi. Setiap dokumen juga diberi cap waktu server dan id mandor yang terakhir mengubah.",
+      aturan: "Id dokumen = UUID lokal, sehingga pengiriman ulang tidak membuat duplikat.",
+      kode: `firestore.collection("mutasi")
+    .document(entity.id_transaksi)   // id sama dengan di Room
+    .set(entity.toMap(updatedBy))
+    .await()
+
+"server_timestamp" to FieldValue.serverTimestamp(),
+"updated_by" to updatedBy` },
+    { layer: "cloud", file: "data/remote/FirestoreDataSource.kt", judul: "PULL: hanya yang berubah",
+      narasi: "Inilah delta sync. Aplikasi tidak mengunduh semuanya. Ia hanya meminta dokumen milik proyeknya yang cap waktu servernya lebih baru dari kursor terakhir. Setelah selesai, kursor dimajukan ke cap waktu terbesar yang diterima. Mutasi, katalog, dan transfer punya kursor masing-masing.",
+      aturan: "Hanya dokumen dengan server_timestamp > kursor terakhir yang diunduh.",
+      kode: `var query: Query = firestore.collection("mutasi")
+if (idProyek.isNotBlank()) query = query.whereEqualTo("id_proyek", idProyek)
+if (sinceServerMillis > 0L)
+    query = query.whereGreaterThan("server_timestamp", Timestamp(Date(sinceServerMillis)))
+
+if (result.latestServerMillis > since)
+    userSessionDao.updateLastSyncMutasi(result.latestServerMillis)` },
+    { layer: "repo", file: "data/repository/SyncRepositoryImpl.kt", judul: "Konflik: Last-Write-Wins",
+      narasi: "Bagaimana kalau data dari server berbeda dengan data di HP? Ada tiga aturan. Kalau data belum ada di HP, ambil. Kalau data di HP masih PENDING, jangan ditimpa, karena perubahan lokal belum sempat dikirim. Kalau data di HP sudah SYNCED, versi server hanya menang kalau cap waktunya lebih baru. Inilah Last Write Wins: yang terakhir ditulis yang menang.",
+      aturan: "Lokal kosong → ambil. Lokal PENDING → pertahankan. Lokal SYNCED → yang timestamp-nya lebih besar menang.",
+      kode: `private fun bolehTimpa(localStatus: String?, localTimestamp: Long?,
+                       remoteTimestamp: Long): Boolean {
+    if (localStatus == null) return true
+    if (localStatus != SyncStatus.SYNCED.name) return false
+    return remoteTimestamp > (localTimestamp ?: 0L)
+}` },
+    { layer: "room", file: "data/repository/SyncRepositoryImpl.kt", judul: "Menjaga foreign key saat menarik",
+      narasi: "Saat menarik mutasi, aplikasi melewati mutasi yang barang induknya belum ada di katalog lokal. Tanpa ini, foreign key RESTRICT akan menolak penyimpanan dan seluruh sinkronisasi bisa gagal. Mutasi itu akan masuk pada putaran berikutnya setelah katalognya tertarik.",
+      kode: `result.items.forEach { remote ->
+    if (katalogDao.getKatalogBySku(remote.sku_id) == null) return@forEach
+    val local = mutasiDao.getById(remote.id_transaksi)
+    if (bolehTimpa(local?.sync_status, local?.local_timestamp, remote.local_timestamp))
+        mutasiDao.insert(remote)
+}` },
+    { layer: "ui", file: "Riwayat & Dashboard", judul: "Layar berubah sendiri",
+      narasi: "Terakhir, karena semua layar membaca Room lewat Flow, perubahan status dari PENDING menjadi SYNCED langsung terlihat. Lencana di riwayat berubah hijau, dan hitungan data tertunda di dashboard berkurang, tanpa mandor melakukan apa pun. Itulah seluruh perjalanan data dalam aplikasi ini.",
+      kode: `// Tidak ada kode khusus: Room → Flow → StateFlow → Compose
+val pendingCount: StateFlow<Int> = combine(
+    mutasiRepository.getAllMutasi(), transferRepository.getAllTransfer()
+) { mutasi, transfer ->
+    mutasi.count { it.sync_status != SyncStatus.SYNCED } +
+        transfer.count { it.sync_status != SyncStatus.SYNCED }
+}.stateIn(...)` }
+  ]
+}
+];
+
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const layerById = Object.fromEntries(LAYERS.map((l, i) => [l.id, { ...l, idx: i }]));
+  let fIdx = 0, sIdx = 0, playing = false, chunks = [], chunkPos = 0, voices = [];
+  const synth = window.speechSynthesis;
+
+  // ---------- navigasi fitur ----------
+  FITUR.forEach((f, i) => {
+    const b = document.createElement("button");
+    b.setAttribute("role", "tab");
+    b.innerHTML = `<span class="k">${f.kode}</span><span class="j">${f.judul}</span>`;
+    b.addEventListener("click", () => { stop(); fIdx = i; sIdx = 0; render(); });
+    $("navFitur").appendChild(b);
+  });
+
+  // ---------- poros lapisan ----------
+  LAYERS.forEach(l => {
+    const li = document.createElement("li");
+    li.className = "lantai"; li.dataset.layer = l.id;
+    li.innerHTML = `<span class="titik"></span><span><span class="nm">${l.nama}</span><br><span class="fd">${l.folder} · ${l.peran}</span></span>`;
+    $("lantaiList").appendChild(li);
+  });
+
+  // ---------- pewarnaan kode sederhana ----------
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function highlight(code) {
+    const re = /(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*")|(@[A-Za-z]+)|\b(fun|val|var|return|if|else|override|suspend|open|abstract|class|interface|object|sealed|data|try|catch|private|when|in|null|true|false)\b/g;
+    let out = "", last = 0, m;
+    while ((m = re.exec(code))) {
+      out += esc(code.slice(last, m.index));
+      const t = esc(m[0]);
+      out += m[1] ? `<span class="cm">${t}</span>` : m[2] ? `<span class="st">${t}</span>` : m[3] ? `<span class="an">${t}</span>` : `<span class="kw">${t}</span>`;
+      last = re.lastIndex;
+    }
+    return out + esc(code.slice(last));
+  }
+
+  // ---------- render ----------
+  function render() {
+    const f = FITUR[fIdx], s = f.langkah[sIdx], L = layerById[s.layer];
+    [...$("navFitur").children].forEach((b, i) => b.setAttribute("aria-selected", i === fIdx));
+    $("judulFitur").textContent = (f.kode === "Peta" ? "" : f.kode + " · ") + f.judul;
+    $("ringkasFitur").textContent = f.ringkas;
+    $("kLayer").textContent = `Lapisan ${L.idx + 1}/7 · ${L.nama}`;
+    $("kFile").textContent = s.file;
+    $("kJudul").textContent = s.judul;
+    $("kNarasi").textContent = s.narasi;
+    $("kAturan").hidden = !s.aturan;
+    if (s.aturan) $("kAturan").textContent = s.aturan;
+    $("kKode").innerHTML = highlight(s.kode);
+    $("posisi").textContent = `Langkah ${sIdx + 1} / ${f.langkah.length}`;
+    $("btnPrev").disabled = sIdx === 0;
+    $("btnNext").disabled = sIdx === f.langkah.length - 1;
+
+    // lapisan: aktif & yang sudah dilewati di fitur ini
+    const dilewati = new Set(f.langkah.slice(0, sIdx).map(x => x.layer));
+    const lantai = [...document.querySelectorAll(".lantai")];
+    lantai.forEach(el => {
+      el.classList.toggle("aktif", el.dataset.layer === s.layer);
+      el.classList.toggle("dilewati", el.dataset.layer !== s.layer && dilewati.has(el.dataset.layer));
+    });
+    placePaket();
+    const prev = sIdx > 0 ? layerById[f.langkah[sIdx - 1].layer].nama : null;
+    $("jejak").innerHTML = prev ? `Dari <b>${prev}</b><br>ke <b>${L.nama}</b>` : `Mulai di <b>${L.nama}</b>`;
+
+    // daftar langkah
+    const ol = $("daftarLangkah"); ol.innerHTML = "";
+    f.langkah.forEach((x, i) => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.innerHTML = `<span class="no">${String(i + 1).padStart(2, "0")}</span><span class="ly">${layerById[x.layer].nama}</span><span>${x.judul}</span>`;
+      if (i === sIdx) b.setAttribute("aria-current", "step");
+      b.addEventListener("click", () => go(i, playing));
+      li.appendChild(b); ol.appendChild(li);
+    });
+    updatePlayBtn();
+  }
+
+  // Posisi penanda dihitung dari titik lapisan aktif (ulang saat font selesai dimuat / ukuran berubah).
+  function placePaket() {
+    const dot = document.querySelector(".lantai.aktif .titik");
+    if (!dot) return;
+    const r = dot.getBoundingClientRect(), o = $("lantaiList").getBoundingClientRect();
+    $("paket").style.top = (r.top - o.top + r.height / 2 - 8) + "px";
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(placePaket);
+
+  function go(i, keepPlaying) {
+    const n = FITUR[fIdx].langkah.length;
+    if (i < 0 || i >= n) return;
+    cancelSpeech(); sIdx = i; render();
+    if (keepPlaying) speakStep();
+  }
+
+  // ---------- suara ----------
+  function loadVoices() {
+    if (!synth) return;
+    voices = synth.getVoices();
+    const id = voices.filter(v => /^id|^in[-_]/i.test(v.lang));
+    const sel = $("selVoice"), prevVal = sel.value; sel.innerHTML = "";
+    const list = id.length ? id : voices;
+    list.forEach(v => { const o = document.createElement("option"); o.value = v.name; o.textContent = `${v.name} (${v.lang})`; sel.appendChild(o); });
+    if (prevVal && list.some(v => v.name === prevVal)) sel.value = prevVal;
+    const info = $("infoSuara");
+    if (!voices.length) { info.textContent = "Menunggu daftar suara dari peramban..."; info.className = "info-suara"; }
+    else if (!id.length) {
+      info.textContent = "Peramban ini belum punya suara Bahasa Indonesia, jadi narasi dibacakan dengan logat asing. Buka halaman ini di Microsoft Edge (suara Gadis/Ardi Online) atau Google Chrome (Google Bahasa Indonesia), atau pasang paket suara Indonesia di Pengaturan Windows › Waktu & bahasa › Ucapan.";
+      info.className = "info-suara peringatan";
+    } else { info.textContent = `Suara narasi: ${sel.value}.`; info.className = "info-suara"; }
+  }
+  if (synth) {
+    loadVoices(); synth.onvoiceschanged = loadVoices;
+    setTimeout(() => {
+      if (!synth.getVoices().length) {
+        $("infoSuara").textContent = "Tidak ada suara narasi di peramban ini. Buka berkas ini di Microsoft Edge atau Google Chrome agar narasi Bahasa Indonesia bisa diputar. Teks narasi tetap bisa dibaca di sini.";
+        $("infoSuara").className = "info-suara peringatan";
+      }
+    }, 2000);
+  }
+  else { $("infoSuara").textContent = "Peramban ini tidak mendukung narasi suara. Teks narasi tetap bisa dibaca."; $("infoSuara").className = "info-suara peringatan"; $("btnPlay").disabled = true; }
+  $("selVoice").addEventListener("change", () => { loadVoices(); if (playing) { cancelSpeech(); speakStep(); } });
+
+  // Chrome memotong ucapan panjang (~15 dtk), jadi narasi dipecah per kalimat.
+  function speakStep() {
+    if (!synth || !synth.getVoices().length) { playing = false; updatePlayBtn(); return; }
+    const s = FITUR[fIdx].langkah[sIdx];
+    chunks = s.narasi.match(/[^.!?]+[.!?]*/g).map(t => t.trim()).filter(Boolean);
+    chunkPos = 0; playing = true; updatePlayBtn(); speakChunk();
+  }
+  function speakChunk() {
+    if (!playing) return;
+    if (chunkPos >= chunks.length) { markSentence(-1); onStepDone(); return; }
+    const u = new SpeechSynthesisUtterance(chunks[chunkPos]);
+    const v = voices.find(v => v.name === $("selVoice").value);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "id-ID";
+    u.rate = parseFloat($("selSpeed").value);
+    const myPos = chunkPos;
+    u.onstart = () => markSentence(myPos);
+    u.onend = () => { if (!playing || myPos !== chunkPos) return; chunkPos++; speakChunk(); };
+    u.onerror = e => { if (e.error === "interrupted" || e.error === "canceled") return; playing = false; updatePlayBtn(); };
+    synth.speak(u);
+  }
+  function markSentence(pos) {
+    const el = $("kNarasi");
+    if (pos < 0) { el.textContent = FITUR[fIdx].langkah[sIdx].narasi; return; }
+    el.innerHTML = chunks.map((c, i) => i === pos ? `<span class="kata-aktif">${esc(c)}</span>` : esc(c)).join(" ");
+  }
+  function onStepDone() {
+    const n = FITUR[fIdx].langkah.length;
+    if ($("chkAuto").checked && sIdx < n - 1) setTimeout(() => { if (playing) go(sIdx + 1, true); }, 650);
+    else { playing = false; updatePlayBtn(); }
+  }
+  function cancelSpeech() { chunkPos = 1e9; if (synth) synth.cancel(); chunkPos = 0; }
+  function stop() { playing = false; cancelSpeech(); updatePlayBtn(); }
+  function updatePlayBtn() { $("btnPlay").textContent = playing ? "❚❚ Jeda narasi" : "▶ Putar narasi"; }
+
+  $("btnPlay").addEventListener("click", () => {
+    if (playing) { stop(); markSentence(-1); } else speakStep();
+  });
+  $("btnPrev").addEventListener("click", () => go(sIdx - 1, playing));
+  $("btnNext").addEventListener("click", () => go(sIdx + 1, playing));
+  $("selSpeed").addEventListener("change", () => { if (playing) { cancelSpeech(); speakStep(); } });
+  document.addEventListener("keydown", e => {
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+    if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); $("btnPlay").click(); }
+    else if (e.key === "ArrowRight") go(sIdx + 1, playing);
+    else if (e.key === "ArrowLeft") go(sIdx - 1, playing);
+  });
+  window.addEventListener("resize", placePaket);
+  render();
+})();
+</script>
+</body>
+</html>

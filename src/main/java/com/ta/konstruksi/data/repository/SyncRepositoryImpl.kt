@@ -123,7 +123,9 @@ class SyncRepositoryImpl @Inject constructor(
         result.items.forEach { remote ->
             val local = transferDao.getById(remote.id_transfer)
             if (bolehTimpa(local?.sync_status, local?.local_timestamp, remote.local_timestamp)) {
-                transferDao.insert(remote)
+                // Atomik: simpan versi server + kembalikan stok proyek asal bila transfer
+                // dibatalkan (ditolak) oleh penerima.
+                transferDao.terapkanTransferRemote(remote, namaProyek)
             }
         }
 

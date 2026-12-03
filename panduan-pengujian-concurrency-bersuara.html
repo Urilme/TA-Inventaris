@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title id="docTitle">Panduan pengujian TA-Inventaris</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --beton:#E6E4DF; --beton-2:#DAD7D0; --kertas:#F3F2EE;
+  --tinta:#1C2733; --tinta-2:#4A5563; --garis:#B9B6AE;
+  --helm:#E8A317; --helm-gelap:#8A5D00;
+  --biru:#2F5D8A; --hijau:#3B7D4F;
+  --display:"Archivo", "Arial Narrow", system-ui, sans-serif;
+  --body:"IBM Plex Sans", system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--beton);color:var(--tinta);font:16px/1.6 var(--body);
+  background-image:linear-gradient(var(--beton-2) 1px,transparent 1px),linear-gradient(90deg,var(--beton-2) 1px,transparent 1px);
+  background-size:32px 32px;}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--biru);outline-offset:2px}
+
+header.top{padding:28px 32px 18px;border-bottom:2px solid var(--tinta);background:var(--kertas)}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tinta-2)}
+h1{font-family:var(--display);font-stretch:72%;font-weight:800;font-size:clamp(34px,5vw,56px);line-height:.95;margin:8px 0 6px;letter-spacing:-.01em}
+h1 em{font-style:normal;color:var(--helm-gelap)}
+.lead{margin:0;max-width:62ch;color:var(--tinta-2)}
+
+nav.fitur{display:flex;gap:0;flex-wrap:wrap;border-bottom:2px solid var(--tinta);background:var(--kertas)}
+nav.fitur button{border:0;border-right:1px solid var(--garis);background:transparent;padding:12px 18px;cursor:pointer;text-align:left;min-width:120px}
+nav.fitur button .k{display:block;font:700 13px/1 var(--mono);color:var(--tinta-2)}
+nav.fitur button .j{display:block;font-family:var(--display);font-stretch:85%;font-weight:600;font-size:15px;line-height:1.2;margin-top:4px}
+nav.fitur button[aria-selected="true"]{background:var(--tinta);color:var(--kertas)}
+nav.fitur button[aria-selected="true"] .k{color:var(--helm)}
+nav.fitur button:hover:not([aria-selected="true"]){background:var(--beton)}
+
+main{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:0;min-height:calc(100vh - 220px)}
+
+/* ---- Poros jalur data (signature) ---- */
+.poros{border-right:2px solid var(--tinta);background:var(--kertas);padding:22px 20px 22px 26px;position:relative}
+.poros h2{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tinta-2);margin:0 0 14px}
+.lantai-list{list-style:none;margin:0;padding:0;position:relative}
+.lantai-list::before{content:"";position:absolute;left:13px;top:18px;bottom:18px;width:2px;background:repeating-linear-gradient(var(--garis) 0 6px,transparent 6px 11px)}
+.lantai{position:relative;display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:center;padding:9px 0;min-height:58px}
+.lantai .titik{width:28px;height:28px;border:2px solid var(--tinta);background:var(--kertas);border-radius:50%;z-index:1;transition:background .25s,border-color .25s}
+.lantai .nm{font-family:var(--display);font-stretch:80%;font-weight:700;font-size:17px;line-height:1.1}
+.lantai .fd{font:12px/1.3 var(--mono);color:var(--tinta-2)}
+.lantai.dilewati .titik{background:var(--tinta)}
+.lantai.aktif .titik{border-color:var(--helm-gelap);background:var(--helm)}
+.lantai.aktif .nm{color:var(--tinta)}
+.lantai:not(.aktif):not(.dilewati) .nm{color:var(--tinta-2)}
+.paket{position:absolute;left:-14px;width:12px;height:12px;background:var(--helm);border:2px solid var(--tinta);transform:rotate(45deg);transition:top .55s cubic-bezier(.6,.05,.3,1);z-index:2}
+.jejak{margin-top:18px;border-top:1px solid var(--garis);padding-top:12px;font:12px/1.5 var(--mono);color:var(--tinta-2)}
+.jejak b{color:var(--tinta)}
+
+/* ---- Panel langkah ---- */
+.panel{padding:26px 32px 40px;min-width:0}
+.kepala-fitur h2{font-family:var(--display);font-stretch:75%;font-weight:800;font-size:30px;line-height:1;margin:0}
+.kepala-fitur p{margin:6px 0 0;color:var(--tinta-2)}
+
+.kontrol{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px -32px 0;padding:12px 32px;background:var(--tinta);color:var(--kertas)}
+.kontrol button{border:1.5px solid var(--kertas);background:transparent;color:var(--kertas);padding:8px 14px;cursor:pointer;font-weight:600}
+.kontrol button.utama{background:var(--helm);border-color:var(--helm);color:var(--tinta);min-width:150px}
+.kontrol button:disabled{opacity:.35;cursor:not-allowed}
+.kontrol label{font-size:14px;display:flex;align-items:center;gap:6px}
+.kontrol select{background:var(--tinta);border:1px solid var(--garis);color:var(--kertas);padding:5px 6px;max-width:220px}
+.kontrol .posisi{margin-left:auto;font:500 14px/1 var(--mono);color:var(--helm)}
+
+.kartu{margin-top:22px;background:var(--kertas);border:2px solid var(--tinta);box-shadow:6px 6px 0 var(--tinta)}
+.kartu .strip{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--garis);font:13px/1.3 var(--mono);color:var(--tinta-2)}
+.kartu .strip .lap{color:var(--tinta);font-weight:500}
+.kartu .isi{padding:18px 22px 22px}
+.kartu h3{font-family:var(--display);font-stretch:85%;font-weight:700;font-size:25px;line-height:1.15;margin:0 0 10px}
+.narasi{font-size:17px;max-width:70ch;margin:0}
+.narasi .kata-aktif{background:var(--helm);box-shadow:0 0 0 2px var(--helm)}
+.aturan{margin:16px 0 0;padding:10px 14px;border-left:6px solid var(--helm);background:#FBF3DF;font-weight:500}
+.aturan::before{content:"Yang dibuktikan";display:block;font:600 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--helm-gelap);margin-bottom:6px}
+pre.kode{margin:16px 0 0;padding:14px 16px;background:#16202B;color:#E5E9EE;font:13.5px/1.55 var(--mono);overflow-x:auto;border-left:6px solid var(--biru);tab-size:4}
+.kode .kw{color:#F2C46D}.kode .st{color:#9FD39B}.kode .cm{color:#8A96A3;font-style:italic}.kode .an{color:#7FB6E6}
+
+.daftar-langkah{list-style:none;margin:26px 0 0;padding:0;border-top:2px solid var(--tinta)}
+.daftar-langkah li{border-bottom:1px solid var(--garis)}
+.daftar-langkah button{width:100%;display:grid;grid-template-columns:40px 150px 1fr;gap:10px;text-align:left;background:transparent;border:0;padding:10px 6px;cursor:pointer;align-items:baseline}
+.daftar-langkah .no{font:600 13px/1 var(--mono);color:var(--tinta-2)}
+.daftar-langkah .ly{font:12px/1.3 var(--mono);color:var(--biru)}
+.daftar-langkah button[aria-current="step"]{background:var(--tinta);color:var(--kertas)}
+.daftar-langkah button[aria-current="step"] .no,.daftar-langkah button[aria-current="step"] .ly{color:var(--helm)}
+.daftar-langkah button:hover:not([aria-current="step"]){background:var(--beton)}
+
+.info-suara{margin-top:14px;font-size:14px;color:var(--tinta-2)}
+.info-suara.peringatan{color:#8B2E1F;font-weight:500}
+footer{padding:18px 32px;border-top:2px solid var(--tinta);background:var(--kertas);font-size:13px;color:var(--tinta-2)}
+kbd{font:12px var(--mono);border:1px solid var(--garis);border-bottom-width:2px;padding:1px 5px;background:var(--kertas);color:var(--tinta)}
+
+@media (max-width:860px){
+  main{grid-template-columns:1fr}
+  .poros{border-right:0;border-bottom:2px solid var(--tinta);padding:14px 16px}
+  .lantai-list{display:flex;overflow-x:auto;gap:6px}
+  .lantai-list::before,.paket,.jejak{display:none}
+  .lantai{grid-template-columns:1fr;min-width:118px;padding:6px 8px;border:1px solid var(--garis);min-height:0}
+  .lantai .titik{display:none}
+  .lantai.aktif{background:var(--helm);border-color:var(--tinta)}
+  .panel{padding:18px 16px 30px}
+  .kontrol{margin:16px -16px 0;padding:10px 16px}
+  .daftar-langkah button{grid-template-columns:32px 1fr}
+  .daftar-langkah .ly{display:none}
+  header.top{padding:20px 16px 14px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="eyebrow" id="cfgEyebrow"></div>
+  <h1 id="cfgH1"></h1>
+  <p class="lead" id="cfgLead"></p>
+</header>
+
+<nav class="fitur" role="tablist" aria-label="Pilih fitur" id="navFitur"></nav>
+
+<main>
+  <aside class="poros" aria-label="Alat dan tahap pengujian">
+    <h2 id="cfgPoros"></h2>
+    <ol class="lantai-list" id="lantaiList"><li class="paket" id="paket" aria-hidden="true"></li></ol>
+    <div class="jejak" id="jejak"></div>
+  </aside>
+
+  <section class="panel">
+    <div class="kepala-fitur"><h2 id="judulFitur"></h2><p id="ringkasFitur"></p></div>
+
+    <div class="kontrol" role="group" aria-label="Kontrol narasi">
+      <button id="btnPrev" aria-label="Langkah sebelumnya">◀ Sebelumnya</button>
+      <button id="btnPlay" class="utama">▶ Putar narasi</button>
+      <button id="btnNext" aria-label="Langkah berikutnya">Berikutnya ▶</button>
+      <label><input type="checkbox" id="chkAuto" checked> Lanjut otomatis</label>
+      <label>Kecepatan
+        <select id="selSpeed"><option value="0.8">0,8×</option><option value="0.95" selected>1×</option><option value="1.15">1,2×</option><option value="1.35">1,5×</option></select>
+      </label>
+      <label>Suara <select id="selVoice"></select></label>
+      <span class="posisi" id="posisi" aria-live="polite"></span>
+    </div>
+
+    <article class="kartu" id="kartu" aria-live="polite">
+      <div class="strip"><span class="lap" id="kLayer"></span><span id="kFile"></span></div>
+      <div class="isi">
+        <h3 id="kJudul"></h3>
+        <p class="narasi" id="kNarasi"></p>
+        <p class="aturan" id="kAturan" hidden></p>
+        <pre class="kode" id="kKode"></pre>
+      </div>
+    </article>
+    <p class="info-suara" id="infoSuara"></p>
+
+    <ol class="daftar-langkah" id="daftarLangkah" aria-label="Semua langkah fitur ini"></ol>
+  </section>
+</main>
+
+<footer>Pintasan: <kbd>Spasi</kbd> putar/jeda · <kbd>←</kbd> <kbd>→</kbd> pindah langkah. Potongan kode diambil dari repositori <code>TA-Inventaris</code> dan diringkas; tanda <code>...</code> menandai bagian yang dihilangkan.</footer>
+
+<script>
+const CONFIG = {
+  judulHalaman: "Panduan Concurrency Testing TA-Inventaris",
+  eyebrow: "TA-Inventaris · panduan belajar mandiri · pengujian 2 dari 2",
+  h1: "Concurrency Testing, <em>saat semuanya terjadi bersamaan</em>",
+  lead: "Pelajari bagaimana sepuluh skenario konkurensi di Tabel 4.9 diuji: operasi yang ditembakkan bersamaan, kode pengujian aslinya, dan invarian yang harus selalu benar. Tekan <b>Putar narasi</b> untuk mendengarkan penjelasannya.",
+  judulPoros: "Alat dan tahap pengujian",
+  labelPoros: "Tahap"
+};
+
+const LAYERS = [
+  { id: "rancang", nama: "Rancangan skenario",  folder: "Bab III · Tabel 3.9", peran: "Bentrokan apa yang diuji" },
+  { id: "mock",    nama: "Unit test + MockK",   folder: "src/test/sync", peran: "Urutan, rollback, retry" },
+  { id: "flow",    nama: "ViewModel + Turbine", folder: "src/test/riwayat", peran: "Urutan data di layar" },
+  { id: "room",    nama: "Room in-memory paralel", folder: "src/androidTest", peran: "Coroutine serentak di emulator" },
+  { id: "stress",  nama: "Stress test Python",  folder: "scripts/stress_test_sync.py", peran: "100 penulis ke Firestore" },
+  { id: "bukti",   nama: "Bukti hasil",         folder: "Run panel · Logcat", peran: "Tangkapan layar & ringkasan" },
+  { id: "eval",    nama: "Evaluasi TKCT",       folder: "Bab IV · Tabel 4.9", peran: "Persentase keberhasilan" }
+];
+
+const FITUR = [
+{
+  id: "alat", kode: "Alat", judul: "Alat yang dipakai", tanpaKode: true,
+  ringkas: "Konkurensi butuh alat yang bisa menembakkan banyak operasi pada saat yang sama.",
+  langkah: [
+    { layer: "rancang", file: "Konsep dasar", judul: "Apa itu Concurrency Testing",
+      narasi: "Concurrency Testing menguji apa yang terjadi saat beberapa operasi mengenai data yang sama pada waktu hampir bersamaan. Misalnya dua mandor mengeluarkan semen yang sama di detik yang sama. Yang dicari bukan tampilan, melainkan invarian, yaitu aturan yang harus selalu benar, seperti stok tidak pernah negatif dan tidak ada data yang hilang.",
+      aturan: "Invarian utama: stok tidak negatif, tidak ada data hilang, tidak ada data ganda.",
+      kode: `Stok awal semen : 10
+Mandor A        : keluarkan 3  ┐
+Mandor B        : keluarkan 2  ┘ pada saat yang sama
+Hasil benar     : stok 5, dua catatan mutasi tersimpan` },
+    { layer: "room", file: "androidx.room · inMemoryDatabaseBuilder", judul: "Room in-memory",
+      narasi: "Sebagian besar skenario diuji terhadap database Room sungguhan, tetapi dibuat di memori, bukan di penyimpanan HP. Database ini dibuat baru sebelum setiap pengujian dan ditutup sesudahnya, sehingga setiap pengujian mulai dari keadaan bersih. Karena memakai SQLite asli, transaksi dan foreign key bekerja persis seperti di aplikasi.",
+      kode: `@Before
+fun setUp() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    db = Room.inMemoryDatabaseBuilder(context, KonstruksiDatabase::class.java).build()
+    katalogDao = db.masterKatalogDao()
+    mutasiDao = db.logMutasiDao()
+}
+
+@After
+fun tearDown() { db.close() }` },
+    { layer: "room", file: "src/androidTest · AndroidJUnit4", judul: "Instrumented test di emulator",
+      narasi: "Pengujian Room ini berada di folder android Test, jadi dijalankan di dalam emulator Android, bukan di komputer biasa. Emulator harus menyala dulu. Perintahnya connectedDebugAndroidTest, atau klik segitiga hijau di Android Studio.",
+      kode: `@RunWith(AndroidJUnit4::class)
+class MutasiConcurrencyTest { ... }
+
+// Terminal (emulator menyala)
+./gradlew connectedDebugAndroidTest \\
+    --tests "com.ta.konstruksi.data.local.MutasiConcurrencyTest"` },
+    { layer: "room", file: "kotlinx.coroutines · async / awaitAll", judul: "Menembakkan operasi bersamaan",
+      narasi: "Untuk membuat bentrokan sungguhan, setiap operasi dijalankan dengan async di Dispatchers Default, yaitu kumpulan thread latar belakang. Semua operasi berangkat hampir bersamaan, lalu awaitAll menunggu semuanya selesai. Dengan cara ini operasi benar-benar saling berebut data.",
+      kode: `val hasil = (1..10).map {
+    async(Dispatchers.Default) {
+        mutasiDao.recordMutasiAtomic(checkoutLog("SKU-C", 2), -2)
+    }
+}.awaitAll()` },
+    { layer: "room", file: "repeat(25)", judul: "Diulang puluhan kali",
+      narasi: "Urutan thread berbeda setiap kali dijalankan. Satu kali lulus belum tentu selalu lulus. Karena itu beberapa pengujian diulang dua puluh lima kali dengan SKU berbeda di setiap percobaan, supaya berbagai urutan bentrokan ikut teruji.",
+      kode: `repeat(25) { trial ->
+    val sku = "SKU-T$trial"          // SKU unik per percobaan
+    katalogDao.upsert(katalog(sku, 10))
+    ...
+    assertTrue("Trial $trial: stok tidak boleh minus", stok >= 0)
+}` },
+    { layer: "mock", file: "MockK · coVerifyOrder", judul: "MockK untuk urutan dan kegagalan",
+      narasi: "Skenario tentang urutan sinkronisasi dan kegagalan jaringan diuji di komputer biasa dengan MockK. Firestore dan repository diganti tiruan. coVerifyOrder memeriksa urutan pemanggilan, sedangkan tiruan yang dibuat melempar error meniru jaringan putus.",
+      kode: `coVerifyOrder {
+    repo.syncPendingKatalog()
+    repo.syncPendingMutasi()
+    ...
+}
+coEvery { firestore.uploadMutasi(match { it.id_transaksi == "TX3" }, any()) } throws
+    RuntimeException("network down")` },
+    { layer: "stress", file: "Python 3 · threading.Barrier", judul: "Stress test dengan Python",
+      narasi: "Skenario seratus perangkat tidak mungkin dijalankan dengan seratus HP. Skrip Python menggantikannya. Setiap thread berperan sebagai satu perangkat. threading Barrier menahan semua thread sampai siap, lalu melepasnya bersamaan, sehingga seratus permintaan benar-benar serentak. Skrip memakai Firestore REST API dan login lewat Identity Toolkit.",
+      kode: `barrier = threading.Barrier(N)
+with ThreadPoolExecutor(max_workers=N) as ex:
+    hasil = list(ex.map(lambda k: kirim_mutasi(k, uid, base, hdr, barrier), range(N)))
+
+def kirim_mutasi(idx, uid, base, hdr, barrier):
+    ...
+    barrier.wait()          # semua thread menembak bersamaan
+    _req("PATCH", url, {"fields": fields}, hdr)` },
+    { layer: "bukti", file: "Run panel · Logcat", judul: "Bukti hasil",
+      narasi: "Bukti diambil dari panel Run Android Studio yang menampilkan centang hijau. Beberapa pengujian juga mencetak ringkasan angka ke Logcat, misalnya berapa percobaan yang lulus dari dua puluh lima. Untuk stress test, buktinya adalah keluaran terminal skrip Python.",
+      kode: `println("KatalogPushRaceTest — audit trail utuh: $trialAuditUtuh/25 trial")
+println("KatalogPushRaceTest — stok akhir konsisten: $trialStokKonsisten/25 trial")
+
+// Logcat → filter "KatalogPushRaceTest"` }
+  ]
+},
+{
+  id: "pola", kode: "Pola", judul: "Pola pengujian & evaluasi", tanpaKode: true,
+  ringkas: "Tiga langkah yang dipakai di semua skenario, lalu cara menghitung TKCT.",
+  langkah: [
+    { layer: "rancang", file: "chapter-3-christopher.tex · Tabel 3.9", judul: "Sepuluh skenario dari masalah nyata",
+      narasi: "Sepuluh skenario di Bab Tiga diturunkan dari masalah di lapangan: antrean data luring, dua mandor mengambil barang yang sama, sinyal putus saat mengirim, satu akun di dua HP, dan transfer yang dikonfirmasi dua kali. Setiap skenario punya hasil yang diharapkan.",
+      kode: `CT-01 Offline → online dengan antrean mutasi lokal
+CT-02 Dua pengguna mutasi keluar bersamaan pada SKU sama
+CT-03 Koneksi terputus di tengah Delta Sync
+CT-04 Mutasi offline lampau bersamaan transaksi online kini
+CT-05 Stress test 100 perangkat serentak
+CT-06 Satu akun di dua perangkat mencatat mutasi bersamaan
+CT-07 Transfer + mutasi bersamaan pada SKU & proyek sama
+CT-08 Delta Sync berjalan saat pengguna input mutasi
+CT-09 Retry WorkManager setelah kegagalan transmisi parsial
+CT-10 Dua mandor konfirmasi transfer identik bersamaan` },
+    { layer: "room", file: "Pola umum", judul: "Siapkan, tembakkan bersamaan, periksa invarian",
+      narasi: "Semua pengujian konkurensi mengikuti tiga langkah. Pertama siapkan data awal, misalnya stok sepuluh. Kedua tembakkan beberapa operasi bersamaan. Ketiga periksa invarian: stok tidak negatif, jumlah catatan sama dengan jumlah operasi yang berhasil, dan stok akhir sama dengan stok awal dikurangi yang berhasil.",
+      kode: `katalogDao.upsert(katalog("SKU-C", 10))                 // 1. siapkan
+val hasil = (1..10).map { async(Dispatchers.Default) {  // 2. tembakkan
+    mutasiDao.recordMutasiAtomic(checkoutLog("SKU-C", 2), -2) } }.awaitAll()
+assertEquals(0, stokAkhir)                               // 3. periksa invarian
+assertTrue(stokAkhir >= 0)` },
+    { layer: "room", file: "@Transaction", judul: "Kenapa aplikasi bisa lulus",
+      narasi: "Aplikasi lulus karena setiap perubahan stok dibungkus dalam satu transaksi Room. Room hanya punya satu koneksi penulis, sehingga transaksi dijalankan bergantian. Transaksi kedua selalu membaca stok yang sudah dikurangi transaksi pertama. Pengujian konkurensi membuktikan bahwa desain ini memang bekerja saat diserang bersamaan.",
+      kode: `@Transaction
+open suspend fun recordMutasiAtomic(mutasi: LogMutasiEntity, delta: Int): Boolean {
+    if (delta < 0) {
+        val current = getStok(mutasi.sku_id) ?: return false
+        if (current + delta < 0) return false
+    }
+    updateStok(mutasi.sku_id, delta)
+    insert(mutasi)
+    return true
+}` },
+    { layer: "eval", file: "chapter-4.tex · Subbab 4.5.3", judul: "Menghitung TKCT",
+      narasi: "Tingkat Keberhasilan Concurrency Testing dihitung dari pengujian pertama. Sembilan dari sepuluh skenario langsung lulus, jadi TKCT sembilan puluh persen. Skenario tujuh sempat gagal karena pengurangan stok transfer belum dijaga transaksi. Setelah diperbaiki dengan decrementStokJikaCukup, kesepuluh skenario lulus, jadi TKCT status akhir seratus persen.",
+      aturan: "TKCT = 9/10 = 90% pada pengujian pertama, 10/10 = 100% setelah perbaikan.",
+      kode: `TKCT = K_berhasil / K_total × 100% = 9 / 10 × 100% = 90%
+TKCT_akhir = 10 / 10 × 100% = 100%` }
+  ]
+},
+{
+  id: "ct1", kode: "CT-01 s.d. 05", judul: "Skenario 1 sampai 5",
+  ringkas: "Antrean luring, dua pengguna, sinyal putus, urutan waktu, dan 100 perangkat.",
+  langkah: [
+    { layer: "mock", file: "src/test/.../sync/TriggerSyncOrderTest.kt", judul: "CT-01: kirim dulu, baru tarik",
+      narasi: "Saat HP kembali online dengan antrean mutasi, sinkronisasi harus mengirim dulu lalu menarik. TriggerSyncOrderTest memeriksa urutan pemanggilan dengan coVerifyOrder: katalog, mutasi, dan transfer dikirim lebih dulu, baru katalog, mutasi, transfer, dan proyek ditarik. Kalau salah satu pengiriman gagal, penarikan tetap dijalankan dan hasil akhirnya gagal sebagian.",
+      aturan: "PUSH selalu mendahului PULL, dan kegagalan sebagian dilaporkan jujur.",
+      kode: `@Test
+fun \`invoke menjalankan push lalu pull dalam urutan yang benar dan sukses\`() = runTest {
+    stubSemuaSukses()
+    val hasil = useCase()
+    assertThat(hasil.isSuccess).isTrue()
+    coVerifyOrder {
+        repo.syncPendingKatalog()
+        repo.syncPendingMutasi()
+        repo.syncPendingTransfer()
+        repo.pullLatestKatalog()
+        repo.pullLatestMutasi()
+        repo.pullLatestTransfer()
+        repo.pullLatestProyek()
+    }
+}` },
+    { layer: "room", file: "src/androidTest/.../MutasiConcurrencyTest.kt", judul: "CT-02: sepuluh check out berebut stok",
+      narasi: "Stok awal sepuluh. Sepuluh check out masing-masing dua unit ditembakkan bersamaan, jadi total permintaan dua puluh. Hanya lima yang boleh lolos. Pengujian memastikan tepat lima berhasil, stok berakhir tepat nol, tidak pernah minus, dan jumlah catatan mutasi sama dengan jumlah yang berhasil.",
+      aturan: "Tepat 5 dari 10 lolos, stok akhir 0, jumlah log = jumlah sukses.",
+      kode: `katalogDao.upsert(katalog("SKU-C", 10))
+val hasil = (1..10).map {
+    async(Dispatchers.Default) { mutasiDao.recordMutasiAtomic(checkoutLog("SKU-C", 2), -2) }
+}.awaitAll()
+
+assertEquals("Tepat 5 check-out yang boleh lolos", 5, hasil.count { it })
+assertEquals("Stok harus habis tepat di 0", 0, stokAkhir)
+assertTrue("Stok tidak boleh minus", stokAkhir >= 0)
+assertEquals("Jumlah log = jumlah check-out sukses", sukses, mutasiDao.getPending().size)` },
+    { layer: "mock", file: "src/test/.../sync/SyncPartialBatchTest.kt", judul: "CT-03: sinyal putus di tengah pengiriman",
+      narasi: "Lima mutasi dikirim, dan pengiriman ketiga dibuat gagal seperti sinyal putus. Hasilnya, mutasi satu dan dua menjadi SYNCED. Mutasi tiga dikembalikan ke PENDING. Mutasi empat dan lima tertinggal IN TRANSIT. Semuanya aman karena data PENDING maupun IN TRANSIT ikut dikirim ulang pada siklus berikutnya.",
+      aturan: "Tidak ada data yang hilang saat sinyal putus di tengah batch.",
+      kode: `coEvery { firestore.uploadMutasi(any(), any()) } just Runs
+coEvery { firestore.uploadMutasi(match { it.id_transaksi == "TX3" }, any()) } throws
+    RuntimeException("network down")
+
+val result = repo().syncPendingMutasi()
+
+coVerify { mutasiDao.updateSyncStatus("TX1", "SYNCED") }
+coVerify { mutasiDao.updateSyncStatus("TX3", "PENDING") }            // rollback
+coVerify(exactly = 0) { mutasiDao.updateSyncStatus("TX4", "SYNCED") } // tetap IN_TRANSIT` },
+    { layer: "flow", file: "src/test/.../riwayat/RiwayatViewModelTest.kt", judul: "CT-04: data lampau datang belakangan",
+      narasi: "Mutasi yang dicatat enam jam lalu saat luring baru masuk setelah transaksi yang baru terjadi. Pengujian menaruh data lampau sengaja di depan daftar. Riwayat tetap mengurutkannya berdasarkan waktu pencatatan, sehingga transaksi terbaru di atas dan data lampau di bawah.",
+      aturan: "Urutan riwayat mengikuti local_timestamp, bukan urutan data tiba.",
+      kode: `val now = System.currentTimeMillis()
+val enamJamLalu = now - 6 * 60 * 60 * 1000L
+emit(listOf(
+    logMutasi(id = "TX-LAMPAU", sku = "SKU-1", ts = enamJamLalu), // sengaja di depan
+    logMutasi(id = "TX-BARU",   sku = "SKU-1", ts = now)
+))
+vm.riwayatList.test {
+    ...
+    assertThat(list[0].timestamp).isEqualTo(now)
+    assertThat(list[1].timestamp).isEqualTo(enamJamLalu)
+}` },
+    { layer: "stress", file: "scripts/stress_test_sync.py", judul: "CT-05: seratus penulis serentak",
+      narasi: "Skrip dijalankan dengan seratus penulis. Setiap penulis mengirim satu mutasi bertanda proyek uji ke Firestore pada saat yang sama. Skrip menghitung berapa yang berhasil, lalu membaca ulang Firestore untuk memastikan jumlah dokumen tersimpan sama dengan jumlah yang berhasil dikirim. Hasilnya seratus dari seratus berhasil dalam 3.883 milidetik tanpa ada data hilang.",
+      aturan: "TSR = 100/100 = 100%, jumlah tersimpan = jumlah terkirim (zero lost-write).",
+      kode: `python scripts/stress_test_sync.py <email> <password> 100
+
+  Berhasil dikirim : 100/100
+  TSR (kirim)      : 100.0%
+== Verifikasi tidak ada lost-write (baca ulang dari Firestore) ==
+  OK — jumlah tersimpan == jumlah sukses kirim (Zero Lost-Write).` }
+  ]
+},
+{
+  id: "ct2", kode: "CT-06 s.d. 10", judul: "Skenario 6 sampai 10",
+  ringkas: "Satu akun dua HP, transfer bersamaan mutasi, sinkron saat mengisi form, retry, dan konfirmasi ganda.",
+  langkah: [
+    { layer: "room", file: "src/androidTest/.../KatalogPushRaceTest.kt", judul: "CT-06: satu akun di dua perangkat",
+      narasi: "Dua perangkat dengan akun yang sama mengeluarkan tiga dan dua unit dari stok sepuluh secara bersamaan. Diulang dua puluh lima kali. Pada setiap percobaan, kedua catatan mutasi harus tersimpan dan stok akhir tepat lima. Ringkasan dua puluh lima percobaan dicetak ke Logcat.",
+      aturan: "Kedua catatan tersimpan dan stok akhir = 10 − 3 − 2 = 5 pada 25/25 percobaan.",
+      kode: `repeat(25) { trial ->
+    val sku = "SKU-R$trial"
+    katalogDao.upsert(katalog(sku, 10))
+    val deviceA = async(Dispatchers.Default) { mutasiDao.recordMutasiAtomic(checkoutLog(sku, 3), -3) }
+    val deviceB = async(Dispatchers.Default) { mutasiDao.recordMutasiAtomic(checkoutLog(sku, 2), -2) }
+    awaitAll(deviceA, deviceB)
+
+    assertEquals("Trial $trial: log_mutasi memuat kedua baris mutasi", 2, logs.size)
+    assertEquals("Trial $trial: stok akhir = 10 - 3 - 2", 5, stok)
+}` },
+    { layer: "room", file: "src/androidTest/.../TransferMutasiConcurrencyTest.kt", judul: "CT-07: transfer dan mutasi berebut stok",
+      narasi: "Stok awal sepuluh. Tiga transfer keluar dan tiga check out, masing-masing dua unit, ditembakkan bersamaan, jadi total permintaan dua belas. Diulang dua puluh lima kali. Stok tidak boleh negatif dan total pengurangan tidak boleh melebihi sepuluh. Skenario ini sempat gagal di pengujian pertama, lalu diperbaiki dengan decrementStokJikaCukup yang juga dijaga transaksi.",
+      aturan: "Stok tidak negatif dan stok akhir = 10 − 2 × jumlah operasi sukses.",
+      kode: `val transferOps = (1..3).map {
+    async(Dispatchers.Default) { katalogDao.decrementStokJikaCukup(sku, 2) }
+}
+val mutasiOps = (1..3).map {
+    async(Dispatchers.Default) { mutasiDao.recordMutasiAtomic(checkoutLog(sku, 2), -2) }
+}
+val hasil = (transferOps + mutasiOps).awaitAll()
+
+assertTrue("Trial $trial: stok tidak boleh minus (stok=$stok)", stok >= 0)
+assertTrue("Trial $trial: stok harus = 10 - 2*sukses", stok == 10 - sukses * 2)` },
+    { layer: "room", file: "src/androidTest/.../PullDuringFormTest.kt", judul: "CT-08: sinkron saat mandor mengisi formulir",
+      narasi: "Dua kemungkinan urutan diuji. Kalau tarikan data dari server lebih dulu, lalu mutasi disimpan, stok dihitung ulang dari nilai terbaru dan hasilnya benar. Kalau mutasi lebih dulu, tarikan yang mencoba menimpa katalog ditolak foreign key RESTRICT, sehingga stok hasil check out tidak tertimpa. Perlindungan kedua ini merupakan efek samping foreign key, bukan mekanisme yang sengaja dirancang, dan hal ini perlu disampaikan jujur.",
+      aturan: "Stok hasil mutasi tidak pernah tertimpa data tarikan, dan tidak terjadi deadlock.",
+      kode: `// Mutasi lebih dulu: upsert pull ditolak FK RESTRICT
+val ok = mutasiDao.recordMutasiAtomic(checkoutLog(sku, 2), -2)
+assertEquals("stok setelah checkout", 8, katalogDao.getKatalogBySku(sku)!!.stok_lokal)
+
+val pull = runCatching {
+    katalogDao.upsert(local.copy(local_timestamp = t0 + 500, stok_lokal = 10))
+}
+assertTrue("upsert pull ditolak", pull.isFailure)
+assertEquals("stok tetap 8", 8, katalogDao.getKatalogBySku(sku)!!.stok_lokal)` },
+    { layer: "mock", file: "src/test/.../sync/SyncIdempotencyTest.kt", judul: "CT-09: coba ulang tanpa data ganda",
+      narasi: "Siklus pertama gagal mengirim, jadi status kembali PENDING. Siklus kedua, yaitu percobaan ulang WorkManager, berhasil. Kedua percobaan menulis ke id dokumen yang sama, yaitu id transaksi. Karena Firestore memakai set, dokumen hanya ditimpa, tidak pernah dibuat dua.",
+      aturan: "Id dokumen = id_transaksi, sehingga pengiriman ulang bersifat idempoten.",
+      kode: `// Siklus 1 — gagal → rollback PENDING
+coEvery { firestore.uploadMutasi(any(), any()) } throws RuntimeException("network down")
+repo().syncPendingMutasi()
+coVerify { mutasiDao.updateSyncStatus("TX1", "PENDING") }
+
+// Siklus 2 — retry sukses
+coEvery { firestore.uploadMutasi(any(), any()) } just Runs
+repo().syncPendingMutasi()
+
+coVerify(exactly = 2) { firestore.uploadMutasi(match { it.id_transaksi == "TX1" }, any()) }` },
+    { layer: "room", file: "src/androidTest/.../TransferConfirmAtomicTest.kt", judul: "CT-10: dua mandor konfirmasi bersamaan",
+      narasi: "Dua mandor di proyek tujuan menekan Konfirmasi Terima untuk transfer yang sama pada saat hampir bersamaan. Kedua konfirmasi dijalankan paralel dengan async. Tepat satu yang berhasil, satunya ditolak, stok tujuan hanya bertambah sekali, dan status transfer menjadi SELESAI.",
+      aturan: "Hanya konfirmasi pertama yang diproses, stok tujuan bertambah tepat sekali.",
+      kode: `transferDao.insert(transfer("TR-CT10"))
+val hasil = listOf(
+    async(Dispatchers.Default) {
+        transferDao.konfirmasiTerimaAtomik("TR-CT10", "PRJ-002", 1000L, "SKU-BARU-A") },
+    async(Dispatchers.Default) {
+        transferDao.konfirmasiTerimaAtomik("TR-CT10", "PRJ-002", 1001L, "SKU-BARU-B") }
+).awaitAll()
+
+assertEquals("Tepat satu konfirmasi yang berhasil, satunya ditolak", 1, hasil.count { it })
+assertEquals("Stok tujuan bertambah tepat sekali, bukan dobel", 2, masuk!!.stok_lokal)
+assertEquals("SELESAI", transferDao.getById("TR-CT10")!!.status_transfer)` }
+  ]
+}
+];
+
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  document.title = CONFIG.judulHalaman;
+  $("cfgEyebrow").textContent = CONFIG.eyebrow;
+  $("cfgH1").innerHTML = CONFIG.h1;
+  $("cfgLead").innerHTML = CONFIG.lead;
+  $("cfgPoros").textContent = CONFIG.judulPoros;
+  const layerById = Object.fromEntries(LAYERS.map((l, i) => [l.id, { ...l, idx: i }]));
+  let fIdx = 0, sIdx = 0, playing = false, chunks = [], chunkPos = 0, voices = [];
+  const synth = window.speechSynthesis;
+
+  // ---------- navigasi fitur ----------
+  FITUR.forEach((f, i) => {
+    const b = document.createElement("button");
+    b.setAttribute("role", "tab");
+    b.innerHTML = `<span class="k">${f.kode}</span><span class="j">${f.judul}</span>`;
+    b.addEventListener("click", () => { stop(); fIdx = i; sIdx = 0; render(); });
+    $("navFitur").appendChild(b);
+  });
+
+  // ---------- poros lapisan ----------
+  LAYERS.forEach(l => {
+    const li = document.createElement("li");
+    li.className = "lantai"; li.dataset.layer = l.id;
+    li.innerHTML = `<span class="titik"></span><span><span class="nm">${l.nama}</span><br><span class="fd">${l.folder} · ${l.peran}</span></span>`;
+    $("lantaiList").appendChild(li);
+  });
+
+  // ---------- pewarnaan kode sederhana ----------
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function highlight(code) {
+    const re = /(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*")|(@[A-Za-z]+)|\b(fun|val|var|return|if|else|override|suspend|open|abstract|class|interface|object|sealed|data|try|catch|private|when|in|null|true|false)\b/g;
+    let out = "", last = 0, m;
+    while ((m = re.exec(code))) {
+      out += esc(code.slice(last, m.index));
+      const t = esc(m[0]);
+      out += m[1] ? `<span class="cm">${t}</span>` : m[2] ? `<span class="st">${t}</span>` : m[3] ? `<span class="an">${t}</span>` : `<span class="kw">${t}</span>`;
+      last = re.lastIndex;
+    }
+    return out + esc(code.slice(last));
+  }
+
+  // ---------- render ----------
+  function render() {
+    const f = FITUR[fIdx], s = f.langkah[sIdx], L = layerById[s.layer];
+    [...$("navFitur").children].forEach((b, i) => b.setAttribute("aria-selected", i === fIdx));
+    $("judulFitur").textContent = (f.tanpaKode ? "" : f.kode + " · ") + f.judul;
+    $("ringkasFitur").textContent = f.ringkas;
+    $("kLayer").textContent = `${CONFIG.labelPoros} ${L.idx + 1}/${LAYERS.length} · ${L.nama}`;
+    $("kFile").textContent = s.file;
+    $("kJudul").textContent = s.judul;
+    $("kNarasi").textContent = s.narasi;
+    $("kAturan").hidden = !s.aturan;
+    if (s.aturan) $("kAturan").textContent = s.aturan;
+    $("kKode").innerHTML = highlight(s.kode);
+    $("posisi").textContent = `Langkah ${sIdx + 1} / ${f.langkah.length}`;
+    $("btnPrev").disabled = sIdx === 0;
+    $("btnNext").disabled = sIdx === f.langkah.length - 1;
+
+    // lapisan: aktif & yang sudah dilewati di fitur ini
+    const dilewati = new Set(f.langkah.slice(0, sIdx).map(x => x.layer));
+    const lantai = [...document.querySelectorAll(".lantai")];
+    lantai.forEach(el => {
+      el.classList.toggle("aktif", el.dataset.layer === s.layer);
+      el.classList.toggle("dilewati", el.dataset.layer !== s.layer && dilewati.has(el.dataset.layer));
+    });
+    placePaket();
+    const prev = sIdx > 0 ? layerById[f.langkah[sIdx - 1].layer].nama : null;
+    $("jejak").innerHTML = prev ? `Dari <b>${prev}</b><br>ke <b>${L.nama}</b>` : `Mulai di <b>${L.nama}</b>`;
+
+    // daftar langkah
+    const ol = $("daftarLangkah"); ol.innerHTML = "";
+    f.langkah.forEach((x, i) => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.innerHTML = `<span class="no">${String(i + 1).padStart(2, "0")}</span><span class="ly">${layerById[x.layer].nama}</span><span>${x.judul}</span>`;
+      if (i === sIdx) b.setAttribute("aria-current", "step");
+      b.addEventListener("click", () => go(i, playing));
+      li.appendChild(b); ol.appendChild(li);
+    });
+    updatePlayBtn();
+  }
+
+  // Posisi penanda dihitung dari titik lapisan aktif (ulang saat font selesai dimuat / ukuran berubah).
+  function placePaket() {
+    const dot = document.querySelector(".lantai.aktif .titik");
+    if (!dot) return;
+    const r = dot.getBoundingClientRect(), o = $("lantaiList").getBoundingClientRect();
+    $("paket").style.top = (r.top - o.top + r.height / 2 - 8) + "px";
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(placePaket);
+
+  function go(i, keepPlaying) {
+    const n = FITUR[fIdx].langkah.length;
+    if (i < 0 || i >= n) return;
+    cancelSpeech(); sIdx = i; render();
+    if (keepPlaying) speakStep();
+  }
+
+  // ---------- suara ----------
+  function loadVoices() {
+    if (!synth) return;
+    voices = synth.getVoices();
+    const id = voices.filter(v => /^id|^in[-_]/i.test(v.lang));
+    const sel = $("selVoice"), prevVal = sel.value; sel.innerHTML = "";
+    const list = id.length ? id : voices;
+    list.forEach(v => { const o = document.createElement("option"); o.value = v.name; o.textContent = `${v.name} (${v.lang})`; sel.appendChild(o); });
+    if (prevVal && list.some(v => v.name === prevVal)) sel.value = prevVal;
+    const info = $("infoSuara");
+    if (!voices.length) { info.textContent = "Menunggu daftar suara dari peramban..."; info.className = "info-suara"; }
+    else if (!id.length) {
+      info.textContent = "Peramban ini belum punya suara Bahasa Indonesia, jadi narasi dibacakan dengan logat asing. Buka halaman ini di Microsoft Edge (suara Gadis/Ardi Online) atau Google Chrome (Google Bahasa Indonesia), atau pasang paket suara Indonesia di Pengaturan Windows › Waktu & bahasa › Ucapan.";
+      info.className = "info-suara peringatan";
+    } else { info.textContent = `Suara narasi: ${sel.value}.`; info.className = "info-suara"; }
+  }
+  if (synth) {
+    loadVoices(); synth.onvoiceschanged = loadVoices;
+    setTimeout(() => {
+      if (!synth.getVoices().length) {
+        $("infoSuara").textContent = "Tidak ada suara narasi di peramban ini. Buka berkas ini di Microsoft Edge atau Google Chrome agar narasi Bahasa Indonesia bisa diputar. Teks narasi tetap bisa dibaca di sini.";
+        $("infoSuara").className = "info-suara peringatan";
+      }
+    }, 2000);
+  }
+  else { $("infoSuara").textContent = "Peramban ini tidak mendukung narasi suara. Teks narasi tetap bisa dibaca."; $("infoSuara").className = "info-suara peringatan"; $("btnPlay").disabled = true; }
+  $("selVoice").addEventListener("change", () => { loadVoices(); if (playing) { cancelSpeech(); speakStep(); } });
+
+  // Chrome memotong ucapan panjang (~15 dtk), jadi narasi dipecah per kalimat.
+  function speakStep() {
+    if (!synth || !synth.getVoices().length) { playing = false; updatePlayBtn(); return; }
+    const s = FITUR[fIdx].langkah[sIdx];
+    chunks = s.narasi.match(/[^.!?]+[.!?]*/g).map(t => t.trim()).filter(Boolean);
+    chunkPos = 0; playing = true; updatePlayBtn(); speakChunk();
+  }
+  function speakChunk() {
+    if (!playing) return;
+    if (chunkPos >= chunks.length) { markSentence(-1); onStepDone(); return; }
+    const u = new SpeechSynthesisUtterance(chunks[chunkPos]);
+    const v = voices.find(v => v.name === $("selVoice").value);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "id-ID";
+    u.rate = parseFloat($("selSpeed").value);
+    const myPos = chunkPos;
+    u.onstart = () => markSentence(myPos);
+    u.onend = () => { if (!playing || myPos !== chunkPos) return; chunkPos++; speakChunk(); };
+    u.onerror = e => { if (e.error === "interrupted" || e.error === "canceled") return; playing = false; updatePlayBtn(); };
+    synth.speak(u);
+  }
+  function markSentence(pos) {
+    const el = $("kNarasi");
+    if (pos < 0) { el.textContent = FITUR[fIdx].langkah[sIdx].narasi; return; }
+    el.innerHTML = chunks.map((c, i) => i === pos ? `<span class="kata-aktif">${esc(c)}</span>` : esc(c)).join(" ");
+  }
+  function onStepDone() {
+    const n = FITUR[fIdx].langkah.length;
+    if ($("chkAuto").checked && sIdx < n - 1) setTimeout(() => { if (playing) go(sIdx + 1, true); }, 650);
+    else { playing = false; updatePlayBtn(); }
+  }
+  function cancelSpeech() { chunkPos = 1e9; if (synth) synth.cancel(); chunkPos = 0; }
+  function stop() { playing = false; cancelSpeech(); updatePlayBtn(); }
+  function updatePlayBtn() { $("btnPlay").textContent = playing ? "❚❚ Jeda narasi" : "▶ Putar narasi"; }
+
+  $("btnPlay").addEventListener("click", () => {
+    if (playing) { stop(); markSentence(-1); } else speakStep();
+  });
+  $("btnPrev").addEventListener("click", () => go(sIdx - 1, playing));
+  $("btnNext").addEventListener("click", () => go(sIdx + 1, playing));
+  $("selSpeed").addEventListener("change", () => { if (playing) { cancelSpeech(); speakStep(); } });
+  document.addEventListener("keydown", e => {
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+    if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); $("btnPlay").click(); }
+    else if (e.key === "ArrowRight") go(sIdx + 1, playing);
+    else if (e.key === "ArrowLeft") go(sIdx - 1, playing);
+  });
+  window.addEventListener("resize", placePaket);
+  render();
+})();
+</script>
+</body>
+</html>

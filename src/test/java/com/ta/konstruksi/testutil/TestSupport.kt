@@ -143,6 +143,12 @@ class FakeMutasiRepository(private val katalog: FakeKatalogRepository? = null) :
 
     fun emit(list: List<LogMutasi>) { recorded.clear(); recorded.addAll(list); flow.value = recorded.toList() }
 
+    /** Meniru hasil sinkronisasi: semua baris berpindah ke SYNCED (dipakai menguji badge/refresh). */
+    fun markAllSynced() {
+        val synced = recorded.map { it.copy(sync_status = SyncStatus.SYNCED) }
+        recorded.clear(); recorded.addAll(synced); flow.value = recorded.toList()
+    }
+
     override fun getAllMutasi(): Flow<List<LogMutasi>> = flow
 
     // Meniru getRiwayatMutasi DAO: filter proyek aktif + urut terbaru + LIMIT.
@@ -177,6 +183,12 @@ class FakeTransferRepository(private val katalog: FakeKatalogRepository? = null)
     var activeNama: String? = null
 
     fun seed(t: TransferProyek) { transfers[t.id_transfer] = t; publish() }
+
+    /** Meniru hasil sinkronisasi: semua baris berpindah ke SYNCED (dipakai menguji badge/refresh). */
+    fun markAllSynced() {
+        transfers.keys.toList().forEach { k -> transfers[k] = transfers[k]!!.copy(sync_status = SyncStatus.SYNCED) }
+        publish()
+    }
 
     override fun getAllTransfer(): Flow<List<TransferProyek>> = flow
 
@@ -229,7 +241,7 @@ class FakeTransferRepository(private val katalog: FakeKatalogRepository? = null)
     override suspend fun cancelAtomic(idTransfer: String): Boolean {
         val t = transfers[idTransfer] ?: return false
         if (t.status_transfer != StatusTransfer.IN_TRANSIT) return false
-        katalog?.updateStokLokal(t.sku_id, t.jumlah)
+        // Selaras DAO: penerima hanya mengubah status; stok asal dipulihkan oleh pengirim saat pull.
         transfers[idTransfer] = t.copy(status_transfer = StatusTransfer.DIBATALKAN, sync_status = SyncStatus.PENDING)
         publish()
         return true

@@ -17,11 +17,17 @@ import com.ta.konstruksi.util.StatusTransfer
 import com.ta.konstruksi.util.SyncStatus
 import com.ta.konstruksi.util.UuidGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 sealed interface TransferUiState {
@@ -60,6 +66,50 @@ class TransferViewModel @Inject constructor(
     val transferList: StateFlow<List<TransferProyek>> = transferRepository
         .getAllTransfer()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // Jumlah transfer yang belum tersinkron (PENDING/IN_TRANSIT), reaktif dari Room — dipakai
+    // menghitung berapa data terkirim saat tarik-untuk-menyegarkan.
+    val pendingCount: StateFlow<Int> = transferList
+        .map { list -> list.count { it.sync_status != SyncStatus.SYNCED } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    /** Status pekerjaan sync (ENQUEUED/RUNNING) — indikator gestur tarik-untuk-menyegarkan. */
+    val isRefreshing: StateFlow<Boolean> = syncScheduler.observeSyncing()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    // Umpan balik hasil tarik-untuk-menyegarkan (event sekali-pakai → Snackbar di UI).
+    private val _syncFeedback = MutableSharedFlow<SyncFeedback>(extraBufferCapacity = 1)
+    val syncFeedback: SharedFlow<SyncFeedback> = _syncFeedback
+
+    private var refreshJob: Job? = null
+
+    /**
+     * Dipicu gestur tarik-untuk-menyegarkan di layar Transfer Masuk. Sinkronisasi tetap otomatis;
+     * ini mempercepat pemicunya (tarik transfer masuk lebih cepat) lalu melaporkan hasilnya lewat
+     * [syncFeedback]. Pola sama dengan [RiwayatViewModel.refresh].
+     */
+    fun refresh(isOnline: Boolean) {
+        if (refreshJob?.isActive == true) return
+        if (!isOnline) {
+            _syncFeedback.tryEmit(SyncFeedback.NoConnection)
+            syncScheduler.requestSync()
+            return
+        }
+        val sebelum = pendingCount.value
+        if (sebelum == 0) {
+            syncScheduler.requestSync()
+            _syncFeedback.tryEmit(SyncFeedback.AllSynced)
+            return
+        }
+        refreshJob = viewModelScope.launch {
+            syncScheduler.requestSync()
+            val turun = withTimeoutOrNull(SYNC_WAIT_MS) { pendingCount.first { it < sebelum } }
+            _syncFeedback.tryEmit(
+                if (turun != null) SyncFeedback.Synced(sebelum - turun)
+                else SyncFeedback.NoConnection
+            )
+        }
+    }
 
     private val _uiState = MutableStateFlow<TransferUiState>(TransferUiState.Idle)
     val uiState: StateFlow<TransferUiState> = _uiState
@@ -156,8 +206,9 @@ class TransferViewModel @Inject constructor(
 
     /**
      * Batalkan transfer yang masih IN_TRANSIT (mis. penerima menolak / salah kirim).
-     * Efeknya kebalikan dari [createTransfer]: stok dikembalikan ke proyek asal dan status
-     * menjadi DIBATALKAN. Hanya berlaku selama transfer belum SELESAI.
+     * Di perangkat ini status menjadi DIBATALKAN; stok dikembalikan ke proyek asal oleh perangkat
+     * pengirim saat menarik status tersebut (TransferProyekDao.terapkanTransferRemote).
+     * Hanya berlaku selama transfer belum SELESAI.
      */
     fun cancelTransfer(transfer: TransferProyek) {
         if (_busy.value) return
@@ -169,7 +220,7 @@ class TransferViewModel @Inject constructor(
         _uiState.value = TransferUiState.Loading
         viewModelScope.launch {
             try {
-                // Kembalikan stok ke proyek asal + set DIBATALKAN secara ATOMIK (guard status).
+                // Set DIBATALKAN secara ATOMIK (guard status); stok asal dipulihkan di sisi pengirim.
                 val berhasil = transferRepository.cancelAtomic(transfer.id_transfer)
                 if (!berhasil) {
                     _uiState.value = TransferUiState.Error("Transfer sudah berubah status, tidak bisa dibatalkan")
@@ -193,4 +244,9 @@ class TransferViewModel @Inject constructor(
      * pemicu foreground di MainActivity. Tetap dalam kerangka delta sync via WorkManager.
      */
     fun syncSekarang() { syncScheduler.requestSync() }
+
+    companion object {
+        // Batas tunggu (ms) hasil sinkronisasi sebelum umpan balik dianggap "belum tuntas".
+        private const val SYNC_WAIT_MS = 12_000L
+    }
 }

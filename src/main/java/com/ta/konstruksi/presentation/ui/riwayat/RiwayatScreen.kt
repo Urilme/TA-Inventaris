@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -32,10 +33,18 @@ import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import com.ta.konstruksi.presentation.ui.component.AppPullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +65,7 @@ import com.ta.konstruksi.presentation.navigation.Screen
 import com.ta.konstruksi.presentation.ui.component.AppBottomBar
 import com.ta.konstruksi.presentation.ui.component.ListSkeleton
 import com.ta.konstruksi.presentation.ui.component.SyncStatusBadge
+import com.ta.konstruksi.presentation.ui.component.syncFeedbackMessage
 import com.ta.konstruksi.presentation.ui.theme.AmberBg
 import com.ta.konstruksi.presentation.ui.theme.AmberBorder
 import com.ta.konstruksi.presentation.ui.theme.AmberMain
@@ -83,6 +93,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RiwayatScreen(
     navController: NavController,
@@ -92,10 +103,21 @@ fun RiwayatScreen(
     val riwayatList by viewModel.riwayatList.collectAsStateWithLifecycle()
     val filterState by viewModel.filterState.collectAsStateWithLifecycle()
     val jenisFilter by viewModel.jenisFilter.collectAsStateWithLifecycle()
+    val hanyaTransfer by viewModel.hanyaTransfer.collectAsStateWithLifecycle()
+    var showFilterSheet by remember { mutableStateOf(false) }
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val canLoadMore by viewModel.canLoadMore.collectAsStateWithLifecycle()
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val pendingCount by viewModel.pendingCount.collectAsStateWithLifecycle()
     var searchQuery by remember { mutableStateOf("") }
-    val adaFilterAktif = filterState != null || jenisFilter != null
+    val adaFilterAktif = filterState != null || jenisFilter != null || hanyaTransfer
+    val jumlahFilterAktif = (if (filterState != null) 1 else 0) + (if (jenisFilter != null || hanyaTransfer) 1 else 0)
+
+    // Umpan balik hasil tarik-untuk-menyegarkan lewat Snackbar (bukan dialog).
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        viewModel.syncFeedback.collect { snackbarHostState.showSnackbar(syncFeedbackMessage(it)) }
+    }
 
     val filtered = riwayatList.filter {
         val sku = when (it) {
@@ -114,7 +136,15 @@ fun RiwayatScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Riwayat Mutasi", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Riwayat Mutasi", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        // Lencana jumlah data menunggu sinkron — reaktif dari Room, berkurang sendiri
+                        // saat sinkronisasi berhasil (0 → disembunyikan).
+                        if (pendingCount > 0) {
+                            Spacer(Modifier.width(10.dp))
+                            PendingSyncBadge(pendingCount)
+                        }
+                    }
                     // Network badge (inline DARING/LURING)
                     Row(
                         modifier = Modifier.clip(RoundedCornerShape(999.dp))
@@ -146,107 +176,132 @@ fun RiwayatScreen(
                             inner()
                         }
                     )
-                    Icon(Icons.Default.Tune, null, tint = Navy, modifier = Modifier.size(22.dp))
+                    // Tombol filter: membuka bottom sheet. Titik penanda tampil bila ada filter aktif.
+                    Box(
+                        modifier = Modifier.size(40.dp).clip(CircleShape).clickable { showFilterSheet = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Tune, contentDescription = "Filter riwayat", tint = Navy, modifier = Modifier.size(22.dp))
+                        if (jumlahFilterAktif > 0) {
+                            Box(
+                                modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 2.dp)
+                                    .size(16.dp).clip(CircleShape).background(AmberMain),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("$jumlahFilterAktif", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                        }
+                    }
                 }
             }
 
-            // Filter chips
-            LazyRow(
-                modifier = Modifier.fillMaxWidth().background(AppBackground).padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                item {
-                    FilterChip(label = "Semua", selected = filterState == null, onClick = { viewModel.setFilter(null) })
-                }
-                item {
-                    FilterChipWithDot(
-                        label = "Menunggu", dotColor = AmberMain, selected = filterState == SyncStatus.PENDING,
-                        onClick = { viewModel.setFilter(SyncStatus.PENDING) }
-                    )
-                }
-                item {
-                    FilterChipWithDot(
-                        label = "Sinkron", dotColor = GreenMain, selected = filterState == SyncStatus.SYNCED,
-                        onClick = { viewModel.setFilter(SyncStatus.SYNCED) }
-                    )
-                }
-                // Pemisah antara filter status sinkron dan filter jenis mutasi
-                item { FilterDivider() }
-                item {
-                    FilterChipWithDot(
-                        label = "Masuk", dotColor = GreenMain, selected = jenisFilter == JenisMutasi.CHECK_IN,
-                        onClick = {
-                            viewModel.setJenisFilter(if (jenisFilter == JenisMutasi.CHECK_IN) null else JenisMutasi.CHECK_IN)
-                        }
-                    )
-                }
-                item {
-                    FilterChipWithDot(
-                        label = "Keluar", dotColor = RedMain, selected = jenisFilter == JenisMutasi.CHECK_OUT,
-                        onClick = {
-                            viewModel.setJenisFilter(if (jenisFilter == JenisMutasi.CHECK_OUT) null else JenisMutasi.CHECK_OUT)
-                        }
-                    )
-                }
-            }
-
-            if (isLoading) {
-                ListSkeleton(modifier = Modifier.weight(1f).fillMaxWidth(), rows = 7)
-            } else if (filtered.isEmpty()) {
-                // Beri ruang navbar (118dp) agar konten benar-benar terpusat di area terlihat
-                Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 118.dp),
-                    contentAlignment = Alignment.Center
+            // Ringkasan filter aktif (hanya tampil bila ada filter) — ketuk × untuk melepas.
+            if (adaFilterAktif) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().background(AppBackground).padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 40.dp)) {
-                        Box(
-                            modifier = Modifier.size(96.dp).clip(CircleShape).background(Color(0xFFeef1f3)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.History, null, tint = Color(0xFFa7b2bc), modifier = Modifier.size(46.dp))
+                    filterState?.let { st ->
+                        item {
+                            ActiveFilterChip(
+                                label = if (st == SyncStatus.SYNCED) "Sinkron" else "Menunggu",
+                                onRemove = { viewModel.setFilter(null) }
+                            )
                         }
-                        Spacer(Modifier.height(18.dp))
+                    }
+                    jenisFilter?.let { j ->
+                        item {
+                            ActiveFilterChip(
+                                label = if (j == JenisMutasi.CHECK_IN) "Masuk" else "Keluar",
+                                onRemove = { viewModel.setJenisFilter(null) }
+                            )
+                        }
+                    }
+                    if (hanyaTransfer) {
+                        item { ActiveFilterChip(label = "Transfer", onRemove = { viewModel.setHanyaTransfer(false) }) }
+                    }
+                    item {
                         Text(
-                            if (!adaFilterAktif) "Belum ada riwayat" else "Tidak ada riwayat pada filter ini",
-                            fontSize = 17.sp, fontWeight = FontWeight.Black, color = Navy
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            if (!adaFilterAktif) "Semua mutasi & transfer yang kamu catat akan muncul di sini."
-                            else "Coba ubah filter untuk melihat riwayat lainnya.",
-                            fontSize = 13.sp, color = TextSubtle,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 19.sp
+                            "Hapus semua", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Navy,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { viewModel.resetFilter() }
+                                .padding(horizontal = 6.dp, vertical = 6.dp)
                         )
                     }
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Spacer(Modifier.height(8.dp))
+            }
+
+            Box(modifier = Modifier.weight(1f)) {
+                AppPullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = { viewModel.refresh(isOnline) },
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    items(filtered) { item ->
-                        RiwayatCard(item = item)
-                    }
-                    // Paginasi (B2): muat halaman berikutnya bila masih ada sisa riwayat lebih lama.
-                    if (canLoadMore) {
-                        item {
-                            Box(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                    if (isLoading) {
+                        ListSkeleton(modifier = Modifier.fillMaxSize(), rows = 7)
+                    } else if (filtered.isEmpty()) {
+                        // Beri ruang navbar (118dp) agar konten benar-benar terpusat di area terlihat
+                        Box(
+                            modifier = Modifier.fillMaxSize().padding(bottom = 118.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 40.dp)) {
+                                Box(
+                                    modifier = Modifier.size(96.dp).clip(CircleShape).background(Color(0xFFeef1f3)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.History, null, tint = Color(0xFFa7b2bc), modifier = Modifier.size(46.dp))
+                                }
+                                Spacer(Modifier.height(18.dp))
                                 Text(
-                                    "Muat lebih banyak",
-                                    fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Navy,
-                                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White)
-                                        .border(1.5.dp, BorderLight, RoundedCornerShape(999.dp))
-                                        .clickable { viewModel.loadMore() }
-                                        .padding(horizontal = 20.dp, vertical = 10.dp)
+                                    if (!adaFilterAktif) "Belum ada riwayat" else "Tidak ada riwayat pada filter ini",
+                                    fontSize = 17.sp, fontWeight = FontWeight.Black, color = Navy
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    if (!adaFilterAktif) "Semua mutasi & transfer yang kamu catat akan muncul di sini."
+                                    else "Coba ubah filter untuk melihat riwayat lainnya.",
+                                    fontSize = 13.sp, color = TextSubtle,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 19.sp
                                 )
                             }
                         }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(filtered) { item ->
+                                RiwayatCard(item = item)
+                            }
+                            // Paginasi (B2): muat halaman berikutnya bila masih ada sisa riwayat lebih lama.
+                            if (canLoadMore) {
+                                item {
+                                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            "Muat lebih banyak",
+                                            fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Navy,
+                                            modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White)
+                                                .border(1.5.dp, BorderLight, RoundedCornerShape(999.dp))
+                                                .clickable { viewModel.loadMore() }
+                                                .padding(horizontal = 20.dp, vertical = 10.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            item { Spacer(Modifier.height(118.dp)) }
+                        }
                     }
-                    item { Spacer(Modifier.height(118.dp)) }
                 }
             }
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 88.dp)
+        )
 
         // Navbar bawah bersama
         AppBottomBar(
@@ -254,6 +309,34 @@ fun RiwayatScreen(
             currentRoute = Screen.Riwayat.route,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
+    }
+
+    if (showFilterSheet) {
+        RiwayatFilterSheet(
+            status = filterState,
+            jenis = jenisFilter,
+            hanyaTransfer = hanyaTransfer,
+            onStatus = { viewModel.setFilter(it) },
+            onJenis = { viewModel.setJenisFilter(it) },
+            onSemuaJenis = { viewModel.setJenisFilter(null); viewModel.setHanyaTransfer(false) },
+            onTransfer = { viewModel.setHanyaTransfer(true) },
+            onReset = { viewModel.resetFilter() },
+            onDismiss = { showFilterSheet = false }
+        )
+    }
+}
+
+/** Lencana kecil "N menunggu sinkron" di header — jumlah data PENDING/IN_TRANSIT dari Room. */
+@Composable
+private fun PendingSyncBadge(count: Int) {
+    Row(
+        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(AmberBg)
+            .border(1.dp, AmberBorder, RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Default.HourglassEmpty, null, tint = AmberMain, modifier = Modifier.size(13.dp))
+        Spacer(Modifier.width(5.dp))
+        Text("$count menunggu sinkron", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AmberText)
     }
 }
 
@@ -478,14 +561,6 @@ private fun StatusTransferBadge(status: StatusTransfer) {
 }
 
 @Composable
-private fun FilterDivider() {
-    Box(
-        modifier = Modifier.padding(horizontal = 2.dp).size(width = 1.5.dp, height = 22.dp)
-            .clip(RoundedCornerShape(999.dp)).background(BorderLight)
-    )
-}
-
-@Composable
 private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier.clip(RoundedCornerShape(999.dp))
@@ -510,5 +585,76 @@ private fun FilterChipWithDot(label: String, dotColor: Color, selected: Boolean,
         Spacer(Modifier.size(7.dp).clip(CircleShape).background(if (selected) Color.White else dotColor))
         Spacer(Modifier.width(5.dp))
         Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (selected) Color.White else TextSubtle)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RiwayatFilterSheet(
+    status: SyncStatus?,
+    jenis: JenisMutasi?,
+    hanyaTransfer: Boolean,
+    onStatus: (SyncStatus?) -> Unit,
+    onJenis: (JenisMutasi?) -> Unit,
+    onSemuaJenis: () -> Unit,
+    onTransfer: () -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.White
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Filter Riwayat", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Navy, modifier = Modifier.weight(1f))
+                Text(
+                    "Reset", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Navy,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onReset).padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+
+            Text("STATUS SINKRON", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = TextSubtle)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(label = "Semua", selected = status == null, onClick = { onStatus(null) })
+                FilterChipWithDot(label = "Menunggu", dotColor = AmberMain, selected = status == SyncStatus.PENDING, onClick = { onStatus(SyncStatus.PENDING) })
+                FilterChipWithDot(label = "Sinkron", dotColor = GreenMain, selected = status == SyncStatus.SYNCED, onClick = { onStatus(SyncStatus.SYNCED) })
+            }
+            Spacer(Modifier.height(20.dp))
+
+            Text("JENIS", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = TextSubtle)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(label = "Semua", selected = jenis == null && !hanyaTransfer, onClick = onSemuaJenis)
+                FilterChipWithDot(label = "Masuk", dotColor = GreenMain, selected = jenis == JenisMutasi.CHECK_IN, onClick = { onJenis(JenisMutasi.CHECK_IN) })
+                FilterChipWithDot(label = "Keluar", dotColor = RedMain, selected = jenis == JenisMutasi.CHECK_OUT, onClick = { onJenis(JenisMutasi.CHECK_OUT) })
+                FilterChipWithDot(label = "Transfer", dotColor = Navy, selected = hanyaTransfer, onClick = onTransfer)
+            }
+            Spacer(Modifier.height(24.dp))
+
+            Box(
+                modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(12.dp)).background(Navy)
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Tampilkan Hasil", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveFilterChip(label: String, onRemove: () -> Unit) {
+    Row(
+        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Navy)
+            .clickable(onClick = onRemove).padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.Default.Close, contentDescription = "Hapus filter $label", tint = Color.White, modifier = Modifier.size(14.dp))
     }
 }

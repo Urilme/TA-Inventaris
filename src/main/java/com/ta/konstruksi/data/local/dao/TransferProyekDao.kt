@@ -1,4 +1,4 @@
-package com.ta.konstruksi.data.local.dao
+    package com.ta.konstruksi.data.local.dao
 
 import androidx.room.*
 import com.ta.konstruksi.data.local.entity.MasterKatalogEntity
@@ -65,6 +65,14 @@ abstract class TransferProyekDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insertKatalog(item: MasterKatalogEntity)
 
+    // Jaga-jaga FK master_katalog.id_proyek → proyek.id_proyek (MIGRATION_9_10): proyek tujuan
+    // transfer bisa saja belum sempat tersinkron ke cache lokal (mis. konfirmasi dilakukan sebelum
+    // registry proyek pernah ditarik). INSERT OR IGNORE supaya tidak menimpa nama_proyek asli kalau
+    // baris itu sudah ada; kalau belum ada, dibuat placeholder dulu supaya insertKatalog di bawah
+    // tidak ditolak FK. Nama aslinya akan menimpa placeholder ini otomatis saat sinkronisasi berikut.
+    @Query("INSERT OR IGNORE INTO proyek (id_proyek, nama_proyek) VALUES (:idProyek, :namaFallback)")
+    abstract suspend fun ensureProyekAda(idProyek: String, namaFallback: String)
+
     /**
      * Buat transfer secara ATOMIK & idempoten. Guard baca-cek-tulis dalam satu transaksi:
      * (1) tolak bila id_transfer sudah ada — ketukan kedua (id dibangkitkan sekali saat dialog
@@ -107,6 +115,7 @@ abstract class TransferProyekDao {
             if (existing != null) {
                 tambahStokKatalog(existing.sku_id, t.jumlah)
             } else {
+                ensureProyekAda(idProyekPenerima, t.proyek_tujuan)
                 insertKatalog(
                     MasterKatalogEntity(
                         sku_id = skuBaru,
@@ -127,15 +136,42 @@ abstract class TransferProyekDao {
     }
 
     /**
-     * Batalkan transfer secara ATOMIK: pastikan masih IN_TRANSIT, kembalikan stok ke proyek asal,
-     * lalu ubah status jadi DIBATALKAN. @return false bila sudah bukan IN_TRANSIT.
+     * Batalkan (tolak) transfer secara ATOMIK di sisi PENERIMA: pastikan masih IN_TRANSIT, lalu
+     * ubah status jadi DIBATALKAN. @return false bila sudah bukan IN_TRANSIT.
+     *
+     * Stok TIDAK dikembalikan di sini: katalog proyek asal tidak ada di Room perangkat penerima
+     * (katalog ditarik per proyek), jadi menambah stok ke sku_id asal dari sini tidak berdampak.
+     * Pengembalian stok dilakukan oleh perangkat PENGIRIM saat menarik status DIBATALKAN — lihat
+     * [terapkanTransferRemote].
      */
     @Transaction
     open suspend fun batalkanAtomik(idTransfer: String, now: Long): Boolean {
         val t = getById(idTransfer) ?: return false
         if (t.status_transfer != "IN_TRANSIT") return false
-        tambahStokKatalog(t.sku_id, t.jumlah)
         updateStatus(idTransfer, "DIBATALKAN", now)
         return true
+    }
+
+    /**
+     * Terapkan versi server satu transfer ke Room secara ATOMIK (dipanggil saat pull, setelah lolos
+     * aturan LWW). Bila transfer milik proyek aktif sebagai ASAL berubah IN_TRANSIT → DIBATALKAN
+     * (penerima menolak), stok dikembalikan ke SKU asal dalam transaksi yang sama.
+     *
+     * Guard "hanya sekali": pengembalian hanya terjadi bila status LOKAL masih IN_TRANSIT. Setelah
+     * baris ditimpa menjadi DIBATALKAN, tarikan berikutnya tidak memenuhi syarat lagi.
+     *
+     * @return true bila stok proyek asal dikembalikan.
+     */
+    @Transaction
+    open suspend fun terapkanTransferRemote(remote: TransferProyekEntity, namaProyekAktif: String): Boolean {
+        val local = getById(remote.id_transfer)
+        val kembalikanStok = local != null &&
+            local.status_transfer == "IN_TRANSIT" &&
+            remote.status_transfer == "DIBATALKAN" &&
+            namaProyekAktif.isNotBlank() &&
+            local.proyek_asal.equals(namaProyekAktif, ignoreCase = true)
+        if (kembalikanStok) tambahStokKatalog(local!!.sku_id, local.jumlah)
+        insert(remote)
+        return kembalikanStok
     }
 }

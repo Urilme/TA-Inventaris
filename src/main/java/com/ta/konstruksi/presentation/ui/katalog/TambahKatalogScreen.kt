@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,12 +83,14 @@ fun TambahKatalogScreen(
     isOnline: Boolean = false,
     viewModel: KatalogViewModel = hiltViewModel()
 ) {
-    var kategori by remember { mutableStateOf("") }
-    var namaBarang by remember { mutableStateOf("") }
-    var satuan by remember { mutableStateOf("") }
-    var stokMinimumText by remember { mutableStateOf("") }
+    // Isian pengguna dijaga dengan rememberSaveable agar bertahan melewati rotasi layar (No. 36).
+    var kategori by rememberSaveable { mutableStateOf("") }
+    var namaBarang by rememberSaveable { mutableStateOf("") }
+    var satuan by rememberSaveable { mutableStateOf("") }
+    var stokMinimumText by rememberSaveable { mutableStateOf("") }
     val stokMinimum = stokMinimumText.toIntOrNull() ?: 0
-    val generatedSku = remember { UuidGenerator.generateSkuId() }
+    // SKU juga di-rememberSaveable agar nilainya stabil setelah rotasi (tidak dibangkitkan ulang).
+    val generatedSku = rememberSaveable { UuidGenerator.generateSkuId() }
     val snackbarHostState = remember { SnackbarHostState() }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showConfirm by remember { mutableStateOf(false) }

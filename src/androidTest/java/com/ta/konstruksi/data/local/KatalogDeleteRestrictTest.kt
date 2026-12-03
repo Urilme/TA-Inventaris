@@ -38,6 +38,13 @@ class KatalogDeleteRestrictTest {
         db = Room.inMemoryDatabaseBuilder(context, KonstruksiDatabase::class.java).build()
         katalogDao = db.masterKatalogDao()
         mutasiDao = db.logMutasiDao()
+        // FK master_katalog/log_mutasi → proyek (MIGRATION_9_10): seed proyek dulu agar insert
+        // katalog/mutasi tak ditolak di DB in-memory (di produksi proyek selalu terisi dari sinkron).
+        // Entitas mutasi uji memakai id_proyek default "" sehingga baris proyek "" juga diseed.
+        runBlocking {
+            katalogDao.ensureProyekAda("PRJ-001", "Proyek A")
+            katalogDao.ensureProyekAda("", "Tanpa Proyek")
+        }
     }
 
     @After

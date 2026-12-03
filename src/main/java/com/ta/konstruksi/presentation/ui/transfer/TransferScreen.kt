@@ -1,5 +1,6 @@
 package com.ta.konstruksi.presentation.ui.transfer
 
+import com.ta.konstruksi.util.KategoriBarang
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +60,7 @@ import com.ta.konstruksi.presentation.ui.component.AppDropdownMenu
 import com.ta.konstruksi.presentation.ui.component.BarangPickerDialog
 import com.ta.konstruksi.presentation.ui.component.ConfirmActionDialog
 import com.ta.konstruksi.presentation.ui.component.ConfirmInfoRow
+import com.ta.konstruksi.presentation.ui.component.MasterKatalogSaver
 import com.ta.konstruksi.presentation.ui.component.NetworkBadge
 import com.ta.konstruksi.presentation.ui.theme.AmberBg
 import com.ta.konstruksi.presentation.ui.theme.AmberBorder
@@ -89,10 +92,12 @@ fun TransferScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val kategoriList = remember(katalogList) { katalogList.map { it.kategori }.distinct().sorted() }
-    var selectedKategori by remember { mutableStateOf("") }
-    var selectedItem by remember { mutableStateOf<MasterKatalog?>(null) }
-    var proyekTujuan by remember { mutableStateOf("") }
-    var jumlah by remember { mutableIntStateOf(1) }
+    // Isian pengguna dijaga dengan rememberSaveable agar bertahan melewati rotasi layar (No. 36).
+    var selectedKategori by rememberSaveable { mutableStateOf("") }
+    var selectedItem by rememberSaveable(stateSaver = MasterKatalogSaver) { mutableStateOf<MasterKatalog?>(null) }
+    var proyekTujuan by rememberSaveable { mutableStateOf("") }
+    var jumlah by rememberSaveable { mutableIntStateOf(1) }
+    // Visibilitas dialog bersifat sesaat — cukup remember biasa.
     var showConfirm by remember { mutableStateOf(false) }
     var showBarangPicker by remember { mutableStateOf(false) }
     // id_transfer dibangkitkan SEKALI saat dialog konfirmasi dibuka, lalu dipakai ulang oleh setiap
@@ -148,10 +153,10 @@ fun TransferScreen(
                 Spacer(Modifier.height(8.dp))
                 var kategoriExpanded by remember { mutableStateOf(false) }
                 Box {
-                    DropdownField(value = selectedKategori.ifEmpty { "Pilih Kategori" }, isPlaceholder = selectedKategori.isEmpty(), onClick = { kategoriExpanded = true })
+                    DropdownField(value = if (selectedKategori.isEmpty()) "Pilih Kategori" else KategoriBarang.label(selectedKategori), isPlaceholder = selectedKategori.isEmpty(), onClick = { kategoriExpanded = true })
                     AppDropdownMenu(expanded = kategoriExpanded, onDismissRequest = { kategoriExpanded = false }) {
                         kategoriList.forEach { kat ->
-                            AppDropdownItem(text = kat, selected = kat == selectedKategori, onClick = {
+                            AppDropdownItem(text = KategoriBarang.label(kat), selected = kat == selectedKategori, onClick = {
                                 selectedKategori = kat; selectedItem = null; kategoriExpanded = false
                             })
                         }

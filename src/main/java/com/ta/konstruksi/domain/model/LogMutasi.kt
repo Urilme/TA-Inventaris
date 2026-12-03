@@ -4,7 +4,7 @@ import com.ta.konstruksi.util.JenisMutasi
 import com.ta.konstruksi.util.KondisiBarang
 import com.ta.konstruksi.util.SyncStatus
 
-data class LogMutasi(
+data class  LogMutasi(
     val id_transaksi: String,
     val sku_id: String,
     val id_mandor: String,                 // FK ke UserSession — siapa yang mencatat

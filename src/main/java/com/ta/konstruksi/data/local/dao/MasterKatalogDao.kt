@@ -21,6 +21,13 @@ abstract class MasterKatalogDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun upsert(item: MasterKatalogEntity)
 
+    // Jaga-jaga FK master_katalog.id_proyek → proyek.id_proyek (MIGRATION_9_10): proyek aktif
+    // perangkat bisa saja belum sempat tersinkron ke cache lokal (mis. barang pertama ditambahkan
+    // sebelum registry proyek pernah ditarik). INSERT OR IGNORE — tidak menimpa baris yang sudah
+    // ada, dan nama aslinya akan menimpa placeholder ini otomatis saat sinkronisasi berikutnya.
+    @Query("INSERT OR IGNORE INTO proyek (id_proyek, nama_proyek) VALUES (:idProyek, :namaFallback)")
+    abstract suspend fun ensureProyekAda(idProyek: String, namaFallback: String)
+
     @Query("DELETE FROM master_katalog WHERE sku_id = :skuId")
     abstract suspend fun delete(skuId: String)
 

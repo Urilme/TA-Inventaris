@@ -19,6 +19,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
+import com.ta.konstruksi.kelompok.KelompokAutentikasi
 
 /** Uji perilaku logout ProfileViewModel terkait data belum tersinkron (PENDING). */
 class ProfileViewModelTest {
@@ -27,6 +29,7 @@ class ProfileViewModelTest {
     val mainRule = MainDispatcherRule()
 
     @Test
+    @Category(KelompokAutentikasi::class)
     fun `logout dengan data PENDING menyinkronkan dulu lalu keluar`() = runTest {
         val katalog = FakeKatalogRepository()
         val mutasi = FakeMutasiRepository().apply {
@@ -50,6 +53,7 @@ class ProfileViewModelTest {
     }
 
     @Test
+    @Category(KelompokAutentikasi::class)
     fun `logout tanpa data PENDING langsung keluar tanpa sinkron`() = runTest {
         val katalog = FakeKatalogRepository()
         val mutasi = FakeMutasiRepository()      // tidak ada mutasi
@@ -68,5 +72,30 @@ class ProfileViewModelTest {
         coVerify(exactly = 0) { triggerSync.invoke() }   // tak ada yang perlu dikirim
         assertThat(auth.loggedOut).isTrue()
         assertThat(loggedOutCalled).isTrue()
+    }
+
+    /**
+     * BB-064: Membuka halaman Profil → nama, username, proyek aktif, dan waktu sinkronisasi terakhir
+     * tampil. Nilai-nilai ini berasal dari ProfileUiState.session (ProfileScreen merender
+     * session.nama / username / nama_proyek / last_sync_timestamp apa adanya).
+     */
+    @Test
+    @Category(KelompokAutentikasi::class)
+    fun `membuka Profil menampilkan identitas sesi dan sinkron terakhir`() = runTest {
+        val sesi = userSession(
+            nama = "Slamet Riyadi", username = "slamet",
+            idProyek = "PRJ-002", namaProyek = "Proyek B"
+        ).copy(last_sync_timestamp = 1_726_000_000_000L)
+        val vm = ProfileViewModel(
+            FakeAuthRepository(session = sesi),
+            FakeKatalogRepository(), FakeMutasiRepository(), FakeTransferRepository(),
+            mockk<TriggerSyncUseCase>(relaxed = true)
+        )
+
+        val state = vm.uiState.first { it.session != null }
+        assertThat(state.session!!.nama).isEqualTo("Slamet Riyadi")
+        assertThat(state.session!!.username).isEqualTo("slamet")
+        assertThat(state.session!!.nama_proyek).isEqualTo("Proyek B")
+        assertThat(state.session!!.last_sync_timestamp).isEqualTo(1_726_000_000_000L)
     }
 }

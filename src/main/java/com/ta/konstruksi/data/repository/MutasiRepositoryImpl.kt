@@ -31,8 +31,16 @@ class MutasiRepositoryImpl @Inject constructor(
         }
 
     // Insert log + update stok dalam satu transaksi atomik (mencegah race condition stok minus)
-    override suspend fun recordMutasiWithStock(mutasi: LogMutasi, delta: Int): Boolean =
-        mutasiDao.recordMutasiAtomic(mutasi.toEntity(), delta)
+    override suspend fun recordMutasiWithStock(mutasi: LogMutasi, delta: Int): Boolean {
+        // Jaga-jaga FK id_proyek → proyek (MIGRATION_9_10): registry proyek mungkin belum sempat
+        // disinkronkan ke cache lokal saat mutasi pertama dicatat.
+        if (mutasi.id_proyek.isNotBlank()) {
+            val namaFallback = userSessionDao.getSession()?.nama_proyek
+                ?.takeIf { it.isNotBlank() } ?: mutasi.id_proyek
+            mutasiDao.ensureProyekAda(mutasi.id_proyek, namaFallback)
+        }
+        return mutasiDao.recordMutasiAtomic(mutasi.toEntity(), delta)
+    }
 
     override suspend fun getPendingMutasi(): List<LogMutasi> =
         mutasiDao.getPending().map { it.toDomain() }

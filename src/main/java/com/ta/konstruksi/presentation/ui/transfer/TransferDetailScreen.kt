@@ -303,7 +303,7 @@ fun TransferDetailScreen(
                     )
                 }
 
-                // Guard pembatalan — stok dikembalikan ke proyek asal (status → DIBATALKAN)
+                // Guard pembatalan (status → DIBATALKAN); stok dikembalikan oleh perangkat pengirim saat sinkron
                 if (showBatal) {
                     ConfirmActionDialog(
                         icon = Icons.Default.Cancel,
@@ -311,7 +311,7 @@ fun TransferDetailScreen(
                         accentBg = RedBg,
                         title = "Batalkan Transfer",
                         subtitle = "Aset dikembalikan",
-                        message = "Stok akan dikembalikan ke proyek asal (${transfer.proyek_asal}) dan status transfer menjadi DIBATALKAN. Tindakan ini tidak bisa diurungkan.",
+                        message = "Status transfer menjadi DIBATALKAN dan stok akan dikembalikan ke proyek asal (${transfer.proyek_asal}) setelah tersinkron. Tindakan ini tidak bisa diurungkan.",
                         confirmLabel = "Ya, Batalkan",
                         confirmColor = RedMain,
                         confirmIcon = Icons.Default.Cancel,

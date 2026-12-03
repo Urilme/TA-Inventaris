@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title id="docTitle">Panduan pengujian TA-Inventaris</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --beton:#E6E4DF; --beton-2:#DAD7D0; --kertas:#F3F2EE;
+  --tinta:#1C2733; --tinta-2:#4A5563; --garis:#B9B6AE;
+  --helm:#E8A317; --helm-gelap:#8A5D00;
+  --biru:#2F5D8A; --hijau:#3B7D4F;
+  --display:"Archivo", "Arial Narrow", system-ui, sans-serif;
+  --body:"IBM Plex Sans", system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--beton);color:var(--tinta);font:16px/1.6 var(--body);
+  background-image:linear-gradient(var(--beton-2) 1px,transparent 1px),linear-gradient(90deg,var(--beton-2) 1px,transparent 1px);
+  background-size:32px 32px;}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--biru);outline-offset:2px}
+
+header.top{padding:28px 32px 18px;border-bottom:2px solid var(--tinta);background:var(--kertas)}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tinta-2)}
+h1{font-family:var(--display);font-stretch:72%;font-weight:800;font-size:clamp(34px,5vw,56px);line-height:.95;margin:8px 0 6px;letter-spacing:-.01em}
+h1 em{font-style:normal;color:var(--helm-gelap)}
+.lead{margin:0;max-width:62ch;color:var(--tinta-2)}
+
+nav.fitur{display:flex;gap:0;flex-wrap:wrap;border-bottom:2px solid var(--tinta);background:var(--kertas)}
+nav.fitur button{border:0;border-right:1px solid var(--garis);background:transparent;padding:12px 18px;cursor:pointer;text-align:left;min-width:120px}
+nav.fitur button .k{display:block;font:700 13px/1 var(--mono);color:var(--tinta-2)}
+nav.fitur button .j{display:block;font-family:var(--display);font-stretch:85%;font-weight:600;font-size:15px;line-height:1.2;margin-top:4px}
+nav.fitur button[aria-selected="true"]{background:var(--tinta);color:var(--kertas)}
+nav.fitur button[aria-selected="true"] .k{color:var(--helm)}
+nav.fitur button:hover:not([aria-selected="true"]){background:var(--beton)}
+
+main{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:0;min-height:calc(100vh - 220px)}
+
+/* ---- Poros jalur data (signature) ---- */
+.poros{border-right:2px solid var(--tinta);background:var(--kertas);padding:22px 20px 22px 26px;position:relative}
+.poros h2{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tinta-2);margin:0 0 14px}
+.lantai-list{list-style:none;margin:0;padding:0;position:relative}
+.lantai-list::before{content:"";position:absolute;left:13px;top:18px;bottom:18px;width:2px;background:repeating-linear-gradient(var(--garis) 0 6px,transparent 6px 11px)}
+.lantai{position:relative;display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:center;padding:9px 0;min-height:58px}
+.lantai .titik{width:28px;height:28px;border:2px solid var(--tinta);background:var(--kertas);border-radius:50%;z-index:1;transition:background .25s,border-color .25s}
+.lantai .nm{font-family:var(--display);font-stretch:80%;font-weight:700;font-size:17px;line-height:1.1}
+.lantai .fd{font:12px/1.3 var(--mono);color:var(--tinta-2)}
+.lantai.dilewati .titik{background:var(--tinta)}
+.lantai.aktif .titik{border-color:var(--helm-gelap);background:var(--helm)}
+.lantai.aktif .nm{color:var(--tinta)}
+.lantai:not(.aktif):not(.dilewati) .nm{color:var(--tinta-2)}
+.paket{position:absolute;left:-14px;width:12px;height:12px;background:var(--helm);border:2px solid var(--tinta);transform:rotate(45deg);transition:top .55s cubic-bezier(.6,.05,.3,1);z-index:2}
+.jejak{margin-top:18px;border-top:1px solid var(--garis);padding-top:12px;font:12px/1.5 var(--mono);color:var(--tinta-2)}
+.jejak b{color:var(--tinta)}
+
+/* ---- Panel langkah ---- */
+.panel{padding:26px 32px 40px;min-width:0}
+.kepala-fitur h2{font-family:var(--display);font-stretch:75%;font-weight:800;font-size:30px;line-height:1;margin:0}
+.kepala-fitur p{margin:6px 0 0;color:var(--tinta-2)}
+
+.kontrol{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px -32px 0;padding:12px 32px;background:var(--tinta);color:var(--kertas)}
+.kontrol button{border:1.5px solid var(--kertas);background:transparent;color:var(--kertas);padding:8px 14px;cursor:pointer;font-weight:600}
+.kontrol button.utama{background:var(--helm);border-color:var(--helm);color:var(--tinta);min-width:150px}
+.kontrol button:disabled{opacity:.35;cursor:not-allowed}
+.kontrol label{font-size:14px;display:flex;align-items:center;gap:6px}
+.kontrol select{background:var(--tinta);border:1px solid var(--garis);color:var(--kertas);padding:5px 6px;max-width:220px}
+.kontrol .posisi{margin-left:auto;font:500 14px/1 var(--mono);color:var(--helm)}
+
+.kartu{margin-top:22px;background:var(--kertas);border:2px solid var(--tinta);box-shadow:6px 6px 0 var(--tinta)}
+.kartu .strip{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--garis);font:13px/1.3 var(--mono);color:var(--tinta-2)}
+.kartu .strip .lap{color:var(--tinta);font-weight:500}
+.kartu .isi{padding:18px 22px 22px}
+.kartu h3{font-family:var(--display);font-stretch:85%;font-weight:700;font-size:25px;line-height:1.15;margin:0 0 10px}
+.narasi{font-size:17px;max-width:70ch;margin:0}
+.narasi .kata-aktif{background:var(--helm);box-shadow:0 0 0 2px var(--helm)}
+.aturan{margin:16px 0 0;padding:10px 14px;border-left:6px solid var(--helm);background:#FBF3DF;font-weight:500}
+.aturan::before{content:"Yang dibuktikan";display:block;font:600 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--helm-gelap);margin-bottom:6px}
+pre.kode{margin:16px 0 0;padding:14px 16px;background:#16202B;color:#E5E9EE;font:13.5px/1.55 var(--mono);overflow-x:auto;border-left:6px solid var(--biru);tab-size:4}
+.kode .kw{color:#F2C46D}.kode .st{color:#9FD39B}.kode .cm{color:#8A96A3;font-style:italic}.kode .an{color:#7FB6E6}
+
+.daftar-langkah{list-style:none;margin:26px 0 0;padding:0;border-top:2px solid var(--tinta)}
+.daftar-langkah li{border-bottom:1px solid var(--garis)}
+.daftar-langkah button{width:100%;display:grid;grid-template-columns:40px 150px 1fr;gap:10px;text-align:left;background:transparent;border:0;padding:10px 6px;cursor:pointer;align-items:baseline}
+.daftar-langkah .no{font:600 13px/1 var(--mono);color:var(--tinta-2)}
+.daftar-langkah .ly{font:12px/1.3 var(--mono);color:var(--biru)}
+.daftar-langkah button[aria-current="step"]{background:var(--tinta);color:var(--kertas)}
+.daftar-langkah button[aria-current="step"] .no,.daftar-langkah button[aria-current="step"] .ly{color:var(--helm)}
+.daftar-langkah button:hover:not([aria-current="step"]){background:var(--beton)}
+
+.info-suara{margin-top:14px;font-size:14px;color:var(--tinta-2)}
+.info-suara.peringatan{color:#8B2E1F;font-weight:500}
+footer{padding:18px 32px;border-top:2px solid var(--tinta);background:var(--kertas);font-size:13px;color:var(--tinta-2)}
+kbd{font:12px var(--mono);border:1px solid var(--garis);border-bottom-width:2px;padding:1px 5px;background:var(--kertas);color:var(--tinta)}
+
+@media (max-width:860px){
+  main{grid-template-columns:1fr}
+  .poros{border-right:0;border-bottom:2px solid var(--tinta);padding:14px 16px}
+  .lantai-list{display:flex;overflow-x:auto;gap:6px}
+  .lantai-list::before,.paket,.jejak{display:none}
+  .lantai{grid-template-columns:1fr;min-width:118px;padding:6px 8px;border:1px solid var(--garis);min-height:0}
+  .lantai .titik{display:none}
+  .lantai.aktif{background:var(--helm);border-color:var(--tinta)}
+  .panel{padding:18px 16px 30px}
+  .kontrol{margin:16px -16px 0;padding:10px 16px}
+  .daftar-langkah button{grid-template-columns:32px 1fr}
+  .daftar-langkah .ly{display:none}
+  header.top{padding:20px 16px 14px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="eyebrow" id="cfgEyebrow"></div>
+  <h1 id="cfgH1"></h1>
+  <p class="lead" id="cfgLead"></p>
+</header>
+
+<nav class="fitur" role="tablist" aria-label="Pilih fitur" id="navFitur"></nav>
+
+<main>
+  <aside class="poros" aria-label="Alat dan tahap pengujian">
+    <h2 id="cfgPoros"></h2>
+    <ol class="lantai-list" id="lantaiList"><li class="paket" id="paket" aria-hidden="true"></li></ol>
+    <div class="jejak" id="jejak"></div>
+  </aside>
+
+  <section class="panel">
+    <div class="kepala-fitur"><h2 id="judulFitur"></h2><p id="ringkasFitur"></p></div>
+
+    <div class="kontrol" role="group" aria-label="Kontrol narasi">
+      <button id="btnPrev" aria-label="Langkah sebelumnya">◀ Sebelumnya</button>
+      <button id="btnPlay" class="utama">▶ Putar narasi</button>
+      <button id="btnNext" aria-label="Langkah berikutnya">Berikutnya ▶</button>
+      <label><input type="checkbox" id="chkAuto" checked> Lanjut otomatis</label>
+      <label>Kecepatan
+        <select id="selSpeed"><option value="0.8">0,8×</option><option value="0.95" selected>1×</option><option value="1.15">1,2×</option><option value="1.35">1,5×</option></select>
+      </label>
+      <label>Suara <select id="selVoice"></select></label>
+      <span class="posisi" id="posisi" aria-live="polite"></span>
+    </div>
+
+    <article class="kartu" id="kartu" aria-live="polite">
+      <div class="strip"><span class="lap" id="kLayer"></span><span id="kFile"></span></div>
+      <div class="isi">
+        <h3 id="kJudul"></h3>
+        <p class="narasi" id="kNarasi"></p>
+        <p class="aturan" id="kAturan" hidden></p>
+        <pre class="kode" id="kKode"></pre>
+      </div>
+    </article>
+    <p class="info-suara" id="infoSuara"></p>
+
+    <ol class="daftar-langkah" id="daftarLangkah" aria-label="Semua langkah fitur ini"></ol>
+  </section>
+</main>
+
+<footer>Pintasan: <kbd>Spasi</kbd> putar/jeda · <kbd>←</kbd> <kbd>→</kbd> pindah langkah. Potongan kode diambil dari repositori <code>TA-Inventaris</code> dan diringkas; tanda <code>...</code> menandai bagian yang dihilangkan.</footer>
+
+<script>
+const CONFIG = {
+  judulHalaman: "Panduan Black-Box Testing TA-Inventaris",
+  eyebrow: "TA-Inventaris · panduan belajar mandiri · pengujian 1 dari 2",
+  h1: "Black-Box Testing, <em>skenario demi skenario</em>",
+  lead: "Pelajari bagaimana 60 skenario Black-Box di Tabel 4.8 diuji: alat yang dipakai, kode pengujian aslinya, dan apa yang dibuktikan tiap pengujian. Tekan <b>Putar narasi</b> untuk mendengarkan penjelasannya.",
+  judulPoros: "Alat dan tahap pengujian",
+  labelPoros: "Tahap"
+};
+
+const LAYERS = [
+  { id: "rancang", nama: "Rancangan skenario", folder: "Bab III · Tabel 3.8", peran: "Apa yang harus diuji" },
+  { id: "junit",   nama: "Unit test JVM",      folder: "src/test", peran: "JUnit, MockK, Truth" },
+  { id: "compose", nama: "Compose UI test",    folder: "src/test/presentation/ui", peran: "Robolectric, tanpa emulator" },
+  { id: "worker",  nama: "Worker test",        folder: "src/test/sync", peran: "WorkManager testing" },
+  { id: "emu",     nama: "Firebase Emulator",  folder: "firestore-tests", peran: "Node.js, aturan keamanan" },
+  { id: "manual",  nama: "Uji manual",         folder: "Android Emulator", peran: "adb, Database Inspector" },
+  { id: "eval",    nama: "Evaluasi",           folder: "Bab IV · Tabel 4.8", peran: "Persentase keberhasilan" }
+];
+
+const FITUR = [
+{
+  id: "alat", kode: "Alat", judul: "Alat yang dipakai", tanpaKode: true,
+  ringkas: "Setiap alat punya tugas sendiri. Kenali dulu alatnya, baru pengujiannya.",
+  langkah: [
+    { layer: "junit", file: "build.gradle.kts", judul: "Gradle menjalankan semua pengujian",
+      narasi: "Semua pengujian otomatis dijalankan lewat Gradle, alat build bawaan Android Studio. Satu perintah testDebugUnitTest menjalankan seluruh unit test di folder src test tanpa HP maupun emulator. Semua alat uji didaftarkan sebagai testImplementation di build gradle, jadi alat ini tidak ikut masuk ke aplikasi yang dipasang mandor.",
+      aturan: "Pengujian otomatis bisa diulang kapan saja dengan satu perintah.",
+      kode: `// Terminal di folder TA-Inventaris
+./gradlew testDebugUnitTest
+
+// Satu kelas saja
+./gradlew testDebugUnitTest --tests "com.ta.konstruksi.mutasi.RecordMutasiUseCaseTest"
+
+// build.gradle.kts
+testImplementation("junit:junit:4.13.2")
+testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+testImplementation("com.google.truth:truth:1.4.4")
+testImplementation("io.mockk:mockk:1.13.13")
+testImplementation("app.cash.turbine:turbine:1.1.0")
+testImplementation("org.robolectric:robolectric:4.14.1")
+testImplementation("androidx.work:work-testing:2.10.0")` },
+    { layer: "junit", file: "JUnit 4.13.2", judul: "JUnit: kerangka pengujian",
+      narasi: "JUnit adalah kerangka dasar pengujian. Setiap fungsi yang diberi tanda at Test adalah satu kasus uji. Fungsi dengan tanda at Before dijalankan sebelum setiap kasus, untuk menyiapkan data yang bersih. Nama fungsi ditulis sebagai kalimat Bahasa Indonesia di antara tanda petik terbalik, supaya hasil uji mudah dibaca.",
+      kode: `class RecordMutasiUseCaseTest {
+
+    @Before
+    fun setUp() {
+        katalog = FakeKatalogRepository()
+        mutasi = FakeMutasiRepository(katalog)
+        useCase = RecordMutasiUseCase(mutasi, katalog)
+    }
+
+    @Test
+    fun \`check-out valid mengurangi stok\`() = runTest { ... }
+}` },
+    { layer: "junit", file: "kotlinx-coroutines-test", judul: "runTest: menjalankan fungsi suspend",
+      narasi: "Banyak fungsi di aplikasi ini bersifat suspend, artinya berjalan di dalam coroutine. Fungsi runTest dari kotlinx coroutines test menjalankan coroutine itu di dalam pengujian dengan waktu tiruan, sehingga pengujian tetap cepat dan hasilnya selalu sama.",
+      kode: `@Test
+fun \`check-in menambah stok dan menyimpan mutasi berstatus PENDING\`() = runTest {
+    katalog.put(masterKatalog(stok = 10))
+    val r = record(jenis = JenisMutasi.CHECK_IN, jumlah = 5, lokasi = "")
+    ...
+}` },
+    { layer: "junit", file: "Google Truth 1.4.4", judul: "Truth: menyatakan hasil yang diharapkan",
+      narasi: "Truth dipakai untuk menulis pernyataan hasil, misalnya: pastikan stok sama dengan lima belas. Kalau pernyataan itu salah, pengujian gagal dan Android Studio menunjukkan nilai yang diharapkan beserta nilai sebenarnya.",
+      kode: `assertThat(r.isSuccess).isTrue()
+assertThat(katalog.current("SKU-1")!!.stok_lokal).isEqualTo(15)
+assertThat(mutasi.recorded.last().sync_status).isEqualTo(SyncStatus.PENDING)` },
+    { layer: "junit", file: "MockK 1.13.13", judul: "MockK: objek tiruan",
+      narasi: "MockK membuat objek tiruan atau mock. Contohnya, Firestore diganti tiruan yang bisa diatur untuk berhasil atau gagal. coEvery mengatur jawaban tiruan, sedangkan coVerify memeriksa apakah sebuah fungsi benar dipanggil, dan berapa kali. Dengan begitu pengujian tidak butuh internet maupun server sungguhan.",
+      kode: `private val firestore = mockk<FirestoreDataSource>(relaxed = true)
+
+// atur: unggah gagal seperti jaringan putus
+coEvery { firestore.uploadMutasi(any(), any()) } throws RuntimeException("network down")
+
+// periksa: status dikembalikan ke PENDING
+coVerify { mutasiDao.updateSyncStatus("TX1", "PENDING") }` },
+    { layer: "junit", file: "src/test/.../testutil/TestSupport.kt", judul: "Fake repository dan MainDispatcherRule",
+      narasi: "Selain mock, proyek ini punya fake repository di TestSupport. Fake adalah versi sederhana repository yang menyimpan data di memori, bukan di Room atau Firestore. MainDispatcherRule mengganti dispatcher utama Android dengan dispatcher pengujian, supaya ViewModel bisa diuji di komputer biasa.",
+      kode: `/** Ganti Dispatchers.Main dengan dispatcher test agar viewModelScope bisa diuji di JVM. */
+class MainDispatcherRule(
+    val dispatcher: TestDispatcher = UnconfinedTestDispatcher()
+) : TestWatcher() {
+    override fun starting(description: Description) { Dispatchers.setMain(dispatcher) }
+    override fun finished(description: Description) { Dispatchers.resetMain() }
+}
+
+fun masterKatalog(sku: String = "SKU-1", stok: Int = 10, ...) = MasterKatalog(...)` },
+    { layer: "junit", file: "Turbine 1.1.0", judul: "Turbine: menguji aliran data",
+      narasi: "Layar di aplikasi ini membaca data lewat Flow, yaitu aliran data yang terus berubah. Turbine membantu menangkap setiap nilai yang dipancarkan Flow, lalu memeriksanya satu per satu. Alat ini dipakai terutama pada pengujian riwayat.",
+      kode: `vm.riwayatList.test {
+    var list = awaitItem()
+    while (list.size < 2) list = awaitItem()
+    assertThat(list[0].timestamp).isEqualTo(now)
+    cancelAndIgnoreRemainingEvents()
+}` },
+    { layer: "compose", file: "Robolectric 4.14.1 + ui-test-junit4", judul: "Robolectric dan Compose UI test",
+      narasi: "Beberapa skenario perlu menguji tampilan, misalnya tombol simpan harus nonaktif. Compose UI test bisa mengetik, mengetuk, dan memeriksa elemen layar. Robolectric menjalankan pengujian tampilan itu langsung di komputer dengan Android tiruan versi tiga puluh empat, jadi tidak perlu membuka emulator.",
+      kode: `@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class MutasiFormUiTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    ...
+    compose.onNodeWithTag("simpan").assertIsNotEnabled()
+}` },
+    { layer: "worker", file: "androidx.work:work-testing", judul: "WorkManager testing",
+      narasi: "Untuk menguji SyncWorker, dipakai TestListenableWorkerBuilder dari WorkManager testing. Alat ini membuat worker dengan jumlah percobaan yang bisa diatur, misalnya percobaan kedua atau ketiga, lalu menjalankan doWork secara langsung tanpa menunggu jaringan.",
+      kode: `return TestListenableWorkerBuilder<SyncWorker>(context)
+    .setWorkerFactory(factory)
+    .setRunAttemptCount(runAttemptCount)
+    .build()` },
+    { layer: "emu", file: "firestore-tests/package.json", judul: "Firebase Local Emulator Suite",
+      narasi: "Aturan keamanan Firestore dan penonaktifan akun tidak bisa diuji dengan JUnit. Untuk itu dipakai Firebase Local Emulator Suite, yaitu Firestore dan Firebase Authentication palsu yang berjalan di komputer sendiri. Pengujiannya ditulis dalam JavaScript dengan mocha, rules unit testing, dan firebase admin. Semuanya berjalan di emulator, jadi data produksi tidak pernah tersentuh.",
+      kode: `// firestore-tests/package.json
+"test:emulators": "firebase emulators:exec --project demo-inventaris-test
+                   --only auth,firestore \\"npm test\\" --config ../firebase.json"
+
+// Menjalankan
+cd firestore-tests
+npm install
+npm run test:emulators` },
+    { layer: "manual", file: "Android Emulator + adb", judul: "Alat uji manual di emulator",
+      narasi: "Skenario yang bergantung pada kondisi perangkat nyata diuji manual di Android Emulator. Mode pesawat dipakai untuk kondisi luring. Perintah adb dipakai untuk menghentikan paksa aplikasi atau menghapus datanya. Extended Controls dipakai untuk mengubah jaringan dan memutar layar. Database Inspector dipakai untuk melihat isi tabel Room, dan Logcat untuk membaca catatan jalannya aplikasi.",
+      kode: `adb shell settings put global airplane_mode_on 1   # mode pesawat
+adb shell am force-stop com.ta.konstruksi          # tutup paksa (No. 34)
+adb shell pm clear com.ta.konstruksi               # hapus data aplikasi (No. 43)
+adb shell input keyevent KEYCODE_POWER             # kunci layar (No. 40)
+
+Android Studio › View › Tool Windows › App Inspection › Database Inspector` }
+  ]
+},
+{
+  id: "alur", kode: "Alur", judul: "Alur Black-Box Testing", tanpaKode: true,
+  ringkas: "Dari rancangan skenario sampai angka 95 persen di Bab IV.",
+  langkah: [
+    { layer: "rancang", file: "chapter-3-christopher.tex · Tabel 3.8", judul: "Skenario dirancang lebih dulu",
+      narasi: "Black-Box Testing menguji apa yang dilihat pengguna, tanpa melihat isi kode. Enam puluh skenario dirancang di Bab Tiga, diturunkan dari kebutuhan fungsional F MA. Setiap skenario punya nama, data uji, dan hasil yang diharapkan. Skenario dikelompokkan per fitur, ditambah kelompok ketahanan perangkat dan keamanan.",
+      aturan: "Setiap skenario bisa ditelusuri balik ke kebutuhan fungsional.",
+      kode: `No 12 | Validasi Saldo Ekstrem
+Data uji      : check-out melebihi stok
+Diharapkan    : penyimpanan ditolak dengan peringatan bahwa stok tidak cukup` },
+    { layer: "junit", file: "src/test/.../mutasi/RecordMutasiUseCaseTest.kt", judul: "Pola siapkan, jalankan, periksa",
+      narasi: "Hampir semua pengujian mengikuti tiga langkah. Pertama siapkan, misalnya stok awal sepuluh. Kedua jalankan, misalnya check out empat. Ketiga periksa, apakah berhasil dan stok menjadi enam. Pola ini sering disebut arrange, act, assert.",
+      kode: `@Test
+fun \`check-out valid mengurangi stok\`() = runTest {
+    katalog.put(masterKatalog(stok = 10))                      // siapkan
+    val r = record(jenis = JenisMutasi.CHECK_OUT, jumlah = 4)  // jalankan
+    assertThat(r.isSuccess).isTrue()                           // periksa
+    assertThat(katalog.current("SKU-1")!!.stok_lokal).isEqualTo(6)
+}` },
+    { layer: "junit", file: "Android Studio · Run", judul: "Menjalankan dan membaca hasil",
+      narasi: "Di Android Studio, klik segitiga hijau di samping nama kelas pengujian. Panel Run menampilkan pohon hasil. Centang hijau berarti lulus, tanda merah berarti gagal beserta pesannya. Tangkapan layar panel inilah yang menjadi bukti di lampiran.",
+      kode: `✓ RecordMutasiUseCaseTest
+   ✓ check-in menambah stok dan menyimpan mutasi berstatus PENDING
+   ✓ check-out valid mengurangi stok
+   ✓ check-out melebihi stok lokal ditolak dan stok tidak berubah
+   ...
+BUILD SUCCESSFUL` },
+    { layer: "eval", file: "chapter-4.tex · Tabel 4.8", judul: "Status awal dan status akhir",
+      narasi: "Setiap skenario dicatat dua kali. Status awal adalah hasil pengujian pertama sebelum ada perbaikan. Status akhir adalah hasil setelah perbaikan. Tiga skenario tidak sesuai harapan pada pengujian pertama, yaitu nomor tiga puluh enam rotasi layar, tiga puluh delapan penyimpanan penuh, dan empat puluh lima akun dinonaktifkan. Ketiganya diperbaiki sehingga status akhirnya lulus.",
+      kode: `36 | Rotasi Layar Perangkat      | Tidak Sesuai | rememberSaveable        | Lulus
+38 | Penyimpanan Perangkat Penuh | Tidak Sesuai | penanganan galat        | Lulus
+45 | Penolakan Akun Dinonaktifkan| Tidak Sesuai | aturan keamanan ketat   | Lulus` },
+    { layer: "eval", file: "chapter-4.tex · Subbab 4.5", judul: "Menghitung persentase keberhasilan",
+      narasi: "Persentase keberhasilan dihitung dari pengujian pertama: lima puluh tujuh dari enam puluh, yaitu sembilan puluh lima persen. Offline Availability dihitung dari empat puluh dua skenario yang diuji tanpa jaringan. Satu gagal di pengujian pertama, yaitu penyimpanan penuh, sehingga hasilnya sembilan puluh tujuh koma enam persen. Setelah perbaikan, keduanya mencapai seratus persen.",
+      aturan: "PK = 57/60 = 95%. OA = 41/42 = 97,6%. Status akhir keduanya 100%.",
+      kode: `PK = n_valid / n_total × 100% = 57 / 60 × 100% = 95%
+OA = O_berhasil / O_total × 100% = 41 / 42 × 100% = 97,6%` }
+  ]
+},
+{
+  id: "auth", kode: "F1", judul: "Autentikasi & keamanan",
+  ringkas: "Login daring dan luring, sesi, serta penolakan akun oleh aturan keamanan.",
+  langkah: [
+    { layer: "junit", file: "src/test/.../auth/LoginUseCaseTest.kt", judul: "Login luring dengan dan tanpa sesi (No. 3, 4)",
+      narasi: "LoginUseCaseTest memakai FakeAuthRepository. Kalau sesi tersimpan, login luring mengembalikan sesi mandor beserta proyeknya. Kalau belum pernah ada sesi, login ditolak. Ini mewakili skenario tiga dan empat.",
+      aturan: "Login luring hanya berhasil kalau pernah ada sesi tersimpan.",
+      kode: `@Test
+fun \`login luring dengan sesi tersimpan mengembalikan sesi\`() = runTest {
+    val session = userSession(id = "M1", idProyek = "PRJ-001")
+    val useCase = LoginUseCase(FakeAuthRepository(loginResult = Result.success(session)))
+    val r = useCase("budi", "rahasia")
+    assertThat(r.getOrNull()!!.id_proyek).isEqualTo("PRJ-001")
+}
+
+@Test
+fun \`login luring tanpa sesi tersimpan ditolak\`() = runTest {
+    val useCase = LoginUseCase(FakeAuthRepository(session = null, loginResult = null))
+    assertThat(useCase("budi", "rahasia").isFailure).isTrue()
+}` },
+    { layer: "junit", file: "src/test/.../auth/AuthLoginLuringTest.kt", judul: "Kata sandi diperiksa saat luring (No. 58)",
+      narasi: "AuthLoginLuringTest menguji fungsi verifikasiLuring secara langsung. Hash kata sandi dibuat dengan PasswordHasher, lalu login luring dicoba dengan sandi benar dan sandi salah. Sandi benar diterima, sandi salah ditolak walaupun username cocok.",
+      aturan: "Login luring memeriksa kata sandi lewat hash PBKDF2, bukan sekadar username.",
+      kode: `@Test
+fun \`luring dengan sandi salah ditolak meski username cocok\`() {
+    val v = PasswordHasher.hash("rahasia123")
+    val result = repo().verifikasiLuring(
+        sessionEntity(pwHash = v.hashB64, pwSalt = v.saltB64), "budi", "sandiSALAH")
+    assertThat(result.isFailure).isTrue()
+}` },
+    { layer: "junit", file: "src/test/.../auth/AuthViewModelTest.kt", judul: "Sesi kosong saat aplikasi dibuka (No. 43)",
+      narasi: "Skenario empat puluh tiga menghapus data aplikasi. Yang diuji adalah reaksi AuthViewModel: kalau sesi lokal kosong saat aplikasi dibuka, aplikasi diarahkan ke layar masuk. Kalau sesi masih ada, layar masuk dilewati.",
+      kode: `@Test
+private fun buatVm(session: UserSession?) = AuthViewModel(
+    loginUseCase = LoginUseCase(FakeAuthRepository(session = session)),
+    logoutUseCase = LogoutUseCase(FakeAuthRepository(session = session)),
+    authRepository = FakeAuthRepository(session = session)
+)
+
+@Test
+fun \`sesi lokal kosong saat startup mengarahkan ke layar masuk\`() = runTest {
+    val vm = buatVm(session = null)
+    assertThat(vm.startupLoggedIn.value).isFalse()
+}` },
+    { layer: "emu", file: "firestore-tests/auth-disabled.test.js", judul: "Akun dinonaktifkan ditolak (No. 45)",
+      narasi: "Di emulator Firebase Authentication, sebuah akun mandor dibuat lalu login dengan normal. Setelah itu admin menonaktifkan akun tersebut lewat firebase admin. Login berikutnya harus gagal dengan kode auth user disabled. Batasannya, token yang sudah terbit sebelumnya tetap berlaku sampai kedaluwarsa, dan hal ini dicatat di Bab Empat.",
+      aturan: "Setelah dinonaktifkan admin, login ulang ditolak dengan kode auth/user-disabled.",
+      kode: `it('login ditolak (auth/user-disabled) setelah admin menonaktifkan akun', async () => {
+  await getAdminAuth(adminApp).updateUser(uid, { disabled: true });
+  await assert.rejects(
+    () => signInWithEmailAndPassword(clientAuth, email, password),
+    (err) => { assert.strictEqual(err.code, 'auth/user-disabled'); return true; }
+  );
+});` },
+    { layer: "emu", file: "firestore-tests/rules.test.js", judul: "Aturan keamanan lintas proyek (No. 53, 54)",
+      narasi: "rules test menguji file firestore rules yang asli di emulator. Tiga pengguna disiapkan: mandor proyek A, mandor proyek B, dan admin. Pengguna tanpa login ditolak. Mandor A boleh menulis katalog proyeknya sendiri, tetapi ditolak saat menulis ke proyek B.",
+      aturan: "Mandor hanya boleh menulis dan membaca data proyeknya sendiri.",
+      kode: `it('menolak baca /katalog tanpa autentikasi', async () => {
+  await assertFails(asAnon().collection('katalog').doc('SKU-1').get());
+});
+
+it('mandor A DITOLAK menulis katalog proyek lain (PRJ-B)', async () => {
+  await assertFails(asA().collection('katalog').doc('SKU-X')
+    .set({ id_proyek: 'PRJ-B', nama_barang: 'Semen' }));
+});` }
+  ]
+},
+{
+  id: "mutasi", kode: "F2-F3", judul: "Katalog, mutasi & formulir",
+  ringkas: "Aturan bisnis pencatatan mutasi dan perilaku formulir di layar.",
+  langkah: [
+    { layer: "junit", file: "src/test/.../mutasi/RecordMutasiUseCaseTest.kt", judul: "Stok bertambah, berkurang, dan batasnya (No. 10, 11, 12, 14)",
+      narasi: "RecordMutasiUseCaseTest menguji aturan stok. Check in menambah stok dan menyimpan catatan berstatus PENDING. Check out mengurangi stok. Check out yang sama persis dengan stok menyisakan nol. Check out yang melebihi stok ditolak dan stok tidak berubah.",
+      aturan: "Stok tidak pernah negatif, dan mutasi baru selalu berstatus PENDING.",
+      kode: `@Test
+fun \`check-out melebihi stok lokal ditolak dan stok tidak berubah\`() = runTest {
+    katalog.put(masterKatalog(stok = 3))
+    val r = record(jenis = JenisMutasi.CHECK_OUT, jumlah = 5)
+    assertThat(r.isFailure).isTrue()
+    assertThat(r.exceptionOrNull()!!.message).contains("Stok tidak mencukupi")
+    assertThat(katalog.current("SKU-1")!!.stok_lokal).isEqualTo(3)
+    assertThat(mutasi.recorded).isEmpty()
+}` },
+    { layer: "junit", file: "src/test/.../mutasi/RecordMutasiUseCaseTest.kt", judul: "Kondisi barang dan isian wajib (No. 23, 28)",
+      narasi: "Empat kasus menguji kondisi barang: wajib untuk alat, tersimpan untuk alat, dan dipaksa kosong untuk bahan maupun scaffolding. Dua kasus lain menguji isian wajib: penanggung jawab selalu wajib, dan lokasi wajib untuk check out.",
+      aturan: "Alat wajib punya kondisi. Bahan dan scaffolding tidak punya kondisi.",
+      kode: `@Test
+fun \`kondisi barang dipaksa null untuk kategori bahan\`() = runTest { ... }
+
+@Test
+fun \`penanggungjawab wajib diisi\`() = runTest {
+    katalog.put(masterKatalog(stok = 10))
+    val r = record(pj = "   ")
+    assertThat(r.isFailure).isTrue()
+    assertThat(r.exceptionOrNull()!!.message).contains("Penanggung jawab wajib")
+}` },
+    { layer: "junit", file: "src/test/.../mutasi/RecordMutasiUseCaseTest.kt", judul: "Penyimpanan penuh tidak membuat crash (No. 38)",
+      narasi: "Ini salah satu skenario yang gagal di pengujian pertama. FakeMutasiRepository diatur melempar IOException, seolah memori HP penuh. Setelah perbaikan, use case mengembalikan pesan gagal, bukan menutup aplikasi, dan stok tidak berubah.",
+      aturan: "Kegagalan penyimpanan menjadi pesan galat, bukan force close.",
+      kode: `@Test
+fun \`kegagalan penyimpanan akibat penyimpanan penuh tidak menyebabkan crash\`() = runTest {
+    katalog.put(masterKatalog(stok = 10))
+    mutasi.throwOnRecord = java.io.IOException("disk penuh")
+
+    val r = record(jenis = JenisMutasi.CHECK_OUT, jumlah = 2)
+
+    assertThat(r.isFailure).isTrue()
+    assertThat(r.exceptionOrNull()!!.message).contains("Gagal menyimpan mutasi")
+    assertThat(katalog.current("SKU-1")!!.stok_lokal).isEqualTo(10)
+}` },
+    { layer: "junit", file: "src/test/.../katalog/KatalogViewModelTest.kt", judul: "Barang beriwayat tidak bisa dihapus (No. 48, 49)",
+      narasi: "KatalogViewModelTest menguji penghapusan barang. Barang yang sudah punya riwayat mutasi ditolak dihapus dan tetap ada di katalog. Barang tanpa riwayat berhasil dihapus.",
+      kode: `@Test
+fun \`hapus barang yang punya riwayat mutasi ditolak dan barang tetap ada\`() = runTest {
+    katalog.put(masterKatalog(sku = "SKU-1", nama = "Semen"))
+    katalog.skuBerriwayat.add("SKU-1")
+    val vm = buatVm()
+    vm.hapusKatalog("SKU-1")
+    assertThat(vm.hapusState.value).isInstanceOf(HapusKatalogState.Error::class.java)
+    assertThat(katalog.current("SKU-1")).isNotNull()
+}` },
+    { layer: "compose", file: "src/test/.../presentation/ui/MutasiFormUiTest.kt", judul: "Kolom jumlah dan tombol simpan (No. 13, 29, 30)",
+      narasi: "MutasiFormUiTest mengetik langsung ke kolom jumlah. Huruf dibuang dan angka dipotong menjadi lima digit. Tombol simpan nonaktif saat jumlah nol. Klik ganda pada tombol simpan hanya menghasilkan satu penyimpanan, karena tombol langsung nonaktif setelah klik pertama.",
+      aturan: "Kolom jumlah hanya digit, maksimal lima angka, dan tidak bisa disimpan dua kali.",
+      kode: `compose.onNodeWithTag("jumlah").performTextInput("12ab3456789")
+compose.onNodeWithTag("jumlah").assertTextEquals("12345")
+
+val simpan = compose.onNodeWithTag("simpan")
+simpan.performClick()   // klik pertama → menyimpan, tombol jadi nonaktif
+simpan.performClick()   // klik kedua → diabaikan
+compose.runOnIdle { assertEquals(1, submitCount) }` },
+    { layer: "compose", file: "src/test/.../presentation/ui/SearchFilterUiTest.kt", judul: "Pencarian aman dari karakter aneh (No. 19, 26, 27)",
+      narasi: "SearchFilterUiTest mengetik kata kunci ke kolom pencarian. Daftar tersaring langsung. Kata kunci fiktif menghasilkan daftar kosong. Untuk skenario dua puluh tujuh, diketik teks mirip serangan SQL injection. Aplikasi tetap berjalan, dan tidak ada barang yang ikut tampil.",
+      kode: `compose.setContent { LayarPencarian() }
+
+compose.onNodeWithTag("cari").performTextInput("'; DROP TABLE master_katalog;--")
+compose.onNodeWithTag("kosong").assertExists()
+compose.onNodeWithTag("item_Semen Gresik").assertDoesNotExist()` },
+    { layer: "compose", file: "src/test/.../presentation/ui/FormRotationUiTest.kt", judul: "Isian bertahan saat layar diputar (No. 36)",
+      narasi: "Ini skenario lain yang gagal di pengujian pertama: isian formulir hilang saat layar diputar. Setelah formulir memakai rememberSaveable, FormRotationUiTest membuktikannya. StateRestorationTester meniru rotasi layar, lalu isian diperiksa masih sama.",
+      aturan: "Isian formulir yang belum disimpan tetap ada setelah rotasi layar.",
+      kode: `val restorationTester = StateRestorationTester(compose)
+restorationTester.setContent {
+    var teks by rememberSaveable { mutableStateOf("") }
+    BasicTextField(value = teks, onValueChange = { teks = it },
+                   modifier = Modifier.testTag("lokasi"))
+}
+compose.onNodeWithTag("lokasi").performTextInput("Lantai 3 - Area Cor")
+restorationTester.emulateSavedInstanceStateRestore()   // = rotasi layar
+compose.onNodeWithTag("lokasi").assertTextEquals("Lantai 3 - Area Cor")` }
+  ]
+},
+{
+  id: "transfer", kode: "F4-F5", judul: "Transfer & riwayat",
+  ringkas: "Alur dua sisi transfer dan penyaringan riwayat.",
+  langkah: [
+    { layer: "junit", file: "src/test/.../transfer/TransferViewModelTest.kt", judul: "Transfer ke proyek sendiri ditolak (No. 31)",
+      narasi: "TransferViewModelTest memakai fake katalog dan fake transfer. Transfer dengan proyek tujuan sama dengan proyek asal langsung ditolak. Tidak ada transfer yang tercatat, dan stok tetap sepuluh.",
+      kode: `vm.createTransfer(katalog.current("SKU-X")!!, proyekTujuan = "Proyek A", jumlah = 1,
+                  proyekAsal = "Proyek A", idTransfer = vm.generateTransferId())
+advanceUntilIdle()
+assertThat(vm.uiState.value).isInstanceOf(TransferUiState.Error::class.java)
+assertThat(transfer.transfers).isEmpty()
+assertThat(katalog.current("SKU-X")!!.stok_lokal).isEqualTo(10)` },
+    { layer: "junit", file: "src/test/.../transfer/TransferViewModelTest.kt", judul: "Ketukan ganda hanya satu transfer (No. 55)",
+      narasi: "createTransfer dipanggil dua kali dengan id yang sama, seperti mandor mengetuk tombol dua kali. Hasilnya hanya satu transfer, dan stok hanya berkurang sekali, dari sepuluh menjadi tujuh.",
+      aturan: "Id transfer yang sama tidak pernah mengurangi stok dua kali.",
+      kode: `val id = vm.generateTransferId()
+vm.createTransfer(item, proyekTujuan = "Proyek B", jumlah = 3, proyekAsal = "Proyek A", idTransfer = id)
+advanceUntilIdle()
+vm.createTransfer(item, proyekTujuan = "Proyek B", jumlah = 3, proyekAsal = "Proyek A", idTransfer = id)
+advanceUntilIdle()
+
+assertThat(transfer.transfers).hasSize(1)
+assertThat(katalog.current("SKU-X")!!.stok_lokal).isEqualTo(7)` },
+    { layer: "junit", file: "src/test/.../transfer/TransferViewModelTest.kt", judul: "Konfirmasi dan pembatalan (No. 24, 32, 52)",
+      narasi: "Kasus lain di kelas yang sama menguji konfirmasi penerimaan: barang pindah ke katalog proyek penerima dan status menjadi SELESAI. Konfirmasi kedua ditolak sehingga stok hanya bertambah sekali. Pembatalan mengembalikan stok ke proyek asal dan status menjadi DIBATALKAN.",
+      kode: `@Test fun \`konfirmasi transfer memindahkan barang ke katalog penerima dan set SELESAI\`()
+@Test fun \`dua konfirmasi beruntun hanya menambah stok satu kali\`()
+@Test fun \`batalkan transfer mengembalikan stok ke proyek asal dan set DIBATALKAN\`()
+@Test fun \`batalkan ditolak bila transfer sudah SELESAI\`()` },
+    { layer: "junit", file: "src/test/.../riwayat/RiwayatViewModelTest.kt", judul: "Filter status dan jenis (No. 18, 50)",
+      narasi: "RiwayatViewModelTest memakai Turbine untuk membaca daftar riwayat. Filter PENDING hanya menampilkan data yang belum terkirim. Filter jenis CHECK IN hanya menampilkan mutasi masuk dan menyembunyikan transfer.",
+      kode: `@Test
+fun \`filter jenis CHECK_IN hanya menampilkan mutasi masuk dan menyembunyikan transfer\`() = runTest {
+    // disiapkan: 1 mutasi CHECK_IN, 1 mutasi CHECK_OUT, 1 transfer
+    val vm = RiwayatViewModel(mutasi, transfer, katalog, syncScheduler)
+    vm.setJenisFilter(JenisMutasi.CHECK_IN)
+
+    vm.riwayatList.test {
+        var list = awaitItem()
+        while (list.size != 1) list = awaitItem()
+        assertThat(list).hasSize(1)            // transfer & CHECK_OUT tersembunyi
+        assertThat(list.none { it is RiwayatItem.Transfer }).isTrue()
+        cancelAndIgnoreRemainingEvents()
+    }
+}` },
+    { layer: "junit", file: "src/test/.../riwayat/RiwayatViewModelTest.kt", judul: "Paginasi dan proyek aktif (No. 57, 59)",
+      narasi: "Seratus lima baris disiapkan. Halaman pertama hanya memuat seratus baris, lalu loadMore memuat sisanya. Kasus lain membuktikan riwayat hanya menampilkan mutasi dan transfer milik proyek aktif mandor.",
+      kode: `val total = RiwayatViewModel.PAGE_SIZE + 5
+...
+assertThat(list).hasSize(RiwayatViewModel.PAGE_SIZE)   // dibatasi satu halaman
+assertThat(vm.canLoadMore.value).isTrue()
+vm.loadMore()
+while (list.size < total) list = awaitItem()
+assertThat(list).hasSize(total)` }
+  ]
+},
+{
+  id: "sync", kode: "F6", judul: "Sinkronisasi",
+  ringkas: "Push, pull, rollback, dan keputusan coba ulang, tanpa internet sungguhan.",
+  langkah: [
+    { layer: "junit", file: "src/test/.../sync/SyncRepositoryTest.kt", judul: "Push berhasil dan gagal (No. 16, 21, 33)",
+      narasi: "SyncRepositoryTest memakai Firestore tiruan dari MockK. Kalau unggah berhasil, status mutasi menjadi SYNCED. Kalau unggah dibuat gagal seperti jaringan putus, status dikembalikan ke PENDING, sehingga data tidak hilang dan akan dikirim ulang.",
+      aturan: "Unggah gagal selalu mengembalikan status ke PENDING.",
+      kode: `@Test fun \`sync mutasi PENDING sukses menandai SYNCED\`()
+@Test fun \`sync mutasi gagal mengembalikan status ke PENDING\`()
+
+// inti kasus gagal
+coEvery { firestore.uploadMutasi(any(), any()) } throws RuntimeException("network down")
+coVerify { mutasiDao.updateSyncStatus("TX1", "PENDING") }` },
+    { layer: "junit", file: "src/test/.../sync/SyncRepositoryTest.kt", judul: "Kursor memakai waktu server (No. 35)",
+      narasi: "Skenario tiga puluh lima memundurkan jam perangkat. Pengujian ini membuktikan kursor delta sync dimajukan memakai cap waktu dari server, bukan jam HP. Jadi jam HP yang salah tidak mengacaukan sinkronisasi.",
+      aturan: "Kursor sinkronisasi hanya mengikuti server_timestamp.",
+      kode: `val serverMillisTerbaru = 9_999_999L
+coEvery { firestore.pullKatalog(sinceServerMillis = 1_000L, idProyek = "PRJ-001") } returns
+    FirestoreDataSource.PullResult(items = emptyList(), latestServerMillis = serverMillisTerbaru)
+
+repo().pullLatestKatalog()
+coVerify { userSessionDao.updateLastSync(serverMillisTerbaru) }` },
+    { layer: "junit", file: "src/test/.../sync/SyncRepositoryTest.kt", judul: "Last-Write-Wins saat menarik data",
+      narasi: "Versi transfer dari server dibuat lebih lama daripada versi di HP yang sudah SYNCED. Pengujian memastikan insert tidak pernah dipanggil, artinya versi lokal yang lebih baru tetap dipertahankan.",
+      kode: `coEvery { transferDao.getById("TRX1") } returns
+    remoteTransfer(ts = 1000L).copy(sync_status = "SYNCED")     // lokal lebih baru
+...
+coVerify(exactly = 0) { transferDao.insert(any()) }             // lokal menang LWW` },
+    { layer: "junit", file: "src/test/.../sync/SyncRepositoryTest.kt", judul: "Registry proyek dan antrean besar (No. 44, 60)",
+      narasi: "Registry proyek dari server mengganti cache lokal, tetapi daftar kosong dari server tidak menghapus cache. Untuk antrean besar, satu siklus hanya mengunggah satu batch berisi lima puluh data, dan sisanya dilanjutkan siklus berikutnya.",
+      kode: `@Test fun \`pull registry proyek mengganti cache lokal bila server mengembalikan data\`()
+@Test fun \`pull registry proyek tidak menghapus cache saat server mengembalikan daftar kosong\`()
+@Test fun \`sync mutasi hanya mengunggah satu batch (SYNC_BATCH_SIZE) per siklus\`()` },
+    { layer: "worker", file: "src/test/.../sync/SyncWorkerTest.kt", judul: "Coba ulang di jaringan lambat (No. 41)",
+      narasi: "SyncWorkerTest menguji keputusan SyncWorker. Kalau sinkronisasi gagal pada percobaan kedua, hasilnya retry, jadi WorkManager akan mencoba lagi dengan jeda yang makin panjang. Setelah tiga kali gagal, hasilnya failure. Kalau berhasil, hasilnya success.",
+      aturan: "Gagal di bawah tiga kali percobaan → retry. Tiga kali gagal → failure.",
+      kode: `@Test
+fun \`doWork mengembalikan retry saat sync gagal dan percobaan belum mencapai batas\`() = runBlocking {
+    val gagal = mockk<TriggerSyncUseCase>()
+    coEvery { gagal.invoke() } returns Result.failure(RuntimeException("koneksi lambat/timeout"))
+    val worker = buatWorker(gagal, runAttemptCount = 1)
+    assertThat(worker.doWork()).isInstanceOf(ListenableWorker.Result.Retry::class.java)
+}` },
+    { layer: "junit", file: "src/test/.../sync/SyncIdempotencyTest.kt", judul: "Pergantian jaringan tanpa data ganda (No. 42)",
+      narasi: "Saat jaringan berganti di tengah sinkronisasi, data yang sama bisa terkirim dua kali. SyncIdempotencyTest membuktikan kedua pengiriman menulis ke id dokumen yang sama, sehingga dokumen hanya ditimpa, tidak digandakan.",
+      kode: `// Siklus 1 gagal → rollback PENDING, siklus 2 sukses
+coVerify(exactly = 2) { firestore.uploadMutasi(match { it.id_transaksi == "TX1" }, any()) }
+coVerify { mutasiDao.updateSyncStatus("TX1", "SYNCED") }` }
+  ]
+},
+{
+  id: "manual", kode: "Manual", judul: "Uji manual di emulator", tanpaKode: true,
+  ringkas: "Skenario yang bergantung pada kondisi perangkat nyata.",
+  langkah: [
+    { layer: "manual", file: "Android Emulator · mode pesawat", judul: "Katalog dan dashboard luring (No. 7, 9)",
+      narasi: "Nyalakan mode pesawat di emulator, lalu buka dashboard dan katalog. Keduanya harus tetap tampil lengkap, karena datanya dibaca dari Room, bukan dari internet. Tangkapan layar kedua halaman ini menjadi bukti di lampiran.",
+      aturan: "Tanpa internet, katalog dan dashboard tetap tampil lengkap.",
+      kode: `1. Tarik panel notifikasi emulator → ketuk ikon pesawat
+   (atau: adb shell settings put global airplane_mode_on 1)
+2. Buka Dashboard → cek ringkasan stok dan peringatan stok minimum
+3. Buka Katalog → cek daftar barang tampil lengkap` },
+    { layer: "manual", file: "Android Emulator · adb", judul: "Layar terkunci dan tutup paksa (No. 40, 34)",
+      narasi: "Catat mutasi saat luring, lalu kunci layar tepat setelah menekan simpan. Setelah itu tutup paksa aplikasi. Saat dibuka lagi, mutasi harus masih ada dengan status PENDING. Begitu internet dinyalakan, data itu terkirim otomatis dan statusnya menjadi SYNCED.",
+      kode: `adb shell input keyevent KEYCODE_POWER     # kunci layar setelah simpan
+adb shell am force-stop com.ta.konstruksi   # tutup paksa
+# buka lagi aplikasi → Riwayat: status PENDING
+# matikan mode pesawat → status berubah jadi SYNCED` },
+    { layer: "manual", file: "Android Emulator", judul: "Batal simpan dan rotasi layar (No. 20, 36)",
+      narasi: "Isi sebagian formulir mutasi, lalu tekan kembali. Tidak boleh ada data yang tersimpan. Untuk rotasi, isi formulir lalu putar layar dengan Control panah kiri. Pada pengujian pertama isian hilang. Temuan inilah yang kemudian diperbaiki dengan rememberSaveable.",
+      kode: `Batal simpan : isi formulir sebagian → tekan tombol kembali → cek Riwayat tidak bertambah
+Rotasi layar : isi jumlah = 3 dan lokasi → Ctrl + ← (putar layar)
+               sebelum perbaikan : jumlah kembali 1, lokasi kosong
+               sesudah perbaikan : isian tetap` },
+    { layer: "manual", file: "Android Studio · Database Inspector", judul: "Melihat isi database (No. 5, 17, 22)",
+      narasi: "Beberapa skenario perlu bukti di tingkat data. Database Inspector menampilkan isi tabel Room saat aplikasi berjalan. Skenario lima melihat auth token berganti setelah login ulang. Skenario tujuh belas melihat local timestamp sesuai jam perangkat. Skenario dua puluh dua melihat sync status berubah menjadi SYNCED setelah sinkronisasi.",
+      kode: `App Inspection › Database Inspector › konstruksi_db
+  user_session  → kolom auth_token   (No. 5)
+  log_mutasi    → kolom local_timestamp, sync_status   (No. 17, 22)
+  master_katalog→ kolom sync_status  (No. 22)` }
+  ]
+}
+];
+
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  document.title = CONFIG.judulHalaman;
+  $("cfgEyebrow").textContent = CONFIG.eyebrow;
+  $("cfgH1").innerHTML = CONFIG.h1;
+  $("cfgLead").innerHTML = CONFIG.lead;
+  $("cfgPoros").textContent = CONFIG.judulPoros;
+  const layerById = Object.fromEntries(LAYERS.map((l, i) => [l.id, { ...l, idx: i }]));
+  let fIdx = 0, sIdx = 0, playing = false, chunks = [], chunkPos = 0, voices = [];
+  const synth = window.speechSynthesis;
+
+  // ---------- navigasi fitur ----------
+  FITUR.forEach((f, i) => {
+    const b = document.createElement("button");
+    b.setAttribute("role", "tab");
+    b.innerHTML = `<span class="k">${f.kode}</span><span class="j">${f.judul}</span>`;
+    b.addEventListener("click", () => { stop(); fIdx = i; sIdx = 0; render(); });
+    $("navFitur").appendChild(b);
+  });
+
+  // ---------- poros lapisan ----------
+  LAYERS.forEach(l => {
+    const li = document.createElement("li");
+    li.className = "lantai"; li.dataset.layer = l.id;
+    li.innerHTML = `<span class="titik"></span><span><span class="nm">${l.nama}</span><br><span class="fd">${l.folder} · ${l.peran}</span></span>`;
+    $("lantaiList").appendChild(li);
+  });
+
+  // ---------- pewarnaan kode sederhana ----------
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function highlight(code) {
+    const re = /(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*")|(@[A-Za-z]+)|\b(fun|val|var|return|if|else|override|suspend|open|abstract|class|interface|object|sealed|data|try|catch|private|when|in|null|true|false)\b/g;
+    let out = "", last = 0, m;
+    while ((m = re.exec(code))) {
+      out += esc(code.slice(last, m.index));
+      const t = esc(m[0]);
+      out += m[1] ? `<span class="cm">${t}</span>` : m[2] ? `<span class="st">${t}</span>` : m[3] ? `<span class="an">${t}</span>` : `<span class="kw">${t}</span>`;
+      last = re.lastIndex;
+    }
+    return out + esc(code.slice(last));
+  }
+
+  // ---------- render ----------
+  function render() {
+    const f = FITUR[fIdx], s = f.langkah[sIdx], L = layerById[s.layer];
+    [...$("navFitur").children].forEach((b, i) => b.setAttribute("aria-selected", i === fIdx));
+    $("judulFitur").textContent = (f.tanpaKode ? "" : f.kode + " · ") + f.judul;
+    $("ringkasFitur").textContent = f.ringkas;
+    $("kLayer").textContent = `${CONFIG.labelPoros} ${L.idx + 1}/${LAYERS.length} · ${L.nama}`;
+    $("kFile").textContent = s.file;
+    $("kJudul").textContent = s.judul;
+    $("kNarasi").textContent = s.narasi;
+    $("kAturan").hidden = !s.aturan;
+    if (s.aturan) $("kAturan").textContent = s.aturan;
+    $("kKode").innerHTML = highlight(s.kode);
+    $("posisi").textContent = `Langkah ${sIdx + 1} / ${f.langkah.length}`;
+    $("btnPrev").disabled = sIdx === 0;
+    $("btnNext").disabled = sIdx === f.langkah.length - 1;
+
+    // lapisan: aktif & yang sudah dilewati di fitur ini
+    const dilewati = new Set(f.langkah.slice(0, sIdx).map(x => x.layer));
+    const lantai = [...document.querySelectorAll(".lantai")];
+    lantai.forEach(el => {
+      el.classList.toggle("aktif", el.dataset.layer === s.layer);
+      el.classList.toggle("dilewati", el.dataset.layer !== s.layer && dilewati.has(el.dataset.layer));
+    });
+    placePaket();
+    const prev = sIdx > 0 ? layerById[f.langkah[sIdx - 1].layer].nama : null;
+    $("jejak").innerHTML = prev ? `Dari <b>${prev}</b><br>ke <b>${L.nama}</b>` : `Mulai di <b>${L.nama}</b>`;
+
+    // daftar langkah
+    const ol = $("daftarLangkah"); ol.innerHTML = "";
+    f.langkah.forEach((x, i) => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      b.innerHTML = `<span class="no">${String(i + 1).padStart(2, "0")}</span><span class="ly">${layerById[x.layer].nama}</span><span>${x.judul}</span>`;
+      if (i === sIdx) b.setAttribute("aria-current", "step");
+      b.addEventListener("click", () => go(i, playing));
+      li.appendChild(b); ol.appendChild(li);
+    });
+    updatePlayBtn();
+  }
+
+  // Posisi penanda dihitung dari titik lapisan aktif (ulang saat font selesai dimuat / ukuran berubah).
+  function placePaket() {
+    const dot = document.querySelector(".lantai.aktif .titik");
+    if (!dot) return;
+    const r = dot.getBoundingClientRect(), o = $("lantaiList").getBoundingClientRect();
+    $("paket").style.top = (r.top - o.top + r.height / 2 - 8) + "px";
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(placePaket);
+
+  function go(i, keepPlaying) {
+    const n = FITUR[fIdx].langkah.length;
+    if (i < 0 || i >= n) return;
+    cancelSpeech(); sIdx = i; render();
+    if (keepPlaying) speakStep();
+  }
+
+  // ---------- suara ----------
+  function loadVoices() {
+    if (!synth) return;
+    voices = synth.getVoices();
+    const id = voices.filter(v => /^id|^in[-_]/i.test(v.lang));
+    const sel = $("selVoice"), prevVal = sel.value; sel.innerHTML = "";
+    const list = id.length ? id : voices;
+    list.forEach(v => { const o = document.createElement("option"); o.value = v.name; o.textContent = `${v.name} (${v.lang})`; sel.appendChild(o); });
+    if (prevVal && list.some(v => v.name === prevVal)) sel.value = prevVal;
+    const info = $("infoSuara");
+    if (!voices.length) { info.textContent = "Menunggu daftar suara dari peramban..."; info.className = "info-suara"; }
+    else if (!id.length) {
+      info.textContent = "Peramban ini belum punya suara Bahasa Indonesia, jadi narasi dibacakan dengan logat asing. Buka halaman ini di Microsoft Edge (suara Gadis/Ardi Online) atau Google Chrome (Google Bahasa Indonesia), atau pasang paket suara Indonesia di Pengaturan Windows › Waktu & bahasa › Ucapan.";
+      info.className = "info-suara peringatan";
+    } else { info.textContent = `Suara narasi: ${sel.value}.`; info.className = "info-suara"; }
+  }
+  if (synth) {
+    loadVoices(); synth.onvoiceschanged = loadVoices;
+    setTimeout(() => {
+      if (!synth.getVoices().length) {
+        $("infoSuara").textContent = "Tidak ada suara narasi di peramban ini. Buka berkas ini di Microsoft Edge atau Google Chrome agar narasi Bahasa Indonesia bisa diputar. Teks narasi tetap bisa dibaca di sini.";
+        $("infoSuara").className = "info-suara peringatan";
+      }
+    }, 2000);
+  }
+  else { $("infoSuara").textContent = "Peramban ini tidak mendukung narasi suara. Teks narasi tetap bisa dibaca."; $("infoSuara").className = "info-suara peringatan"; $("btnPlay").disabled = true; }
+  $("selVoice").addEventListener("change", () => { loadVoices(); if (playing) { cancelSpeech(); speakStep(); } });
+
+  // Chrome memotong ucapan panjang (~15 dtk), jadi narasi dipecah per kalimat.
+  function speakStep() {
+    if (!synth || !synth.getVoices().length) { playing = false; updatePlayBtn(); return; }
+    const s = FITUR[fIdx].langkah[sIdx];
+    chunks = s.narasi.match(/[^.!?]+[.!?]*/g).map(t => t.trim()).filter(Boolean);
+    chunkPos = 0; playing = true; updatePlayBtn(); speakChunk();
+  }
+  function speakChunk() {
+    if (!playing) return;
+    if (chunkPos >= chunks.length) { markSentence(-1); onStepDone(); return; }
+    const u = new SpeechSynthesisUtterance(chunks[chunkPos]);
+    const v = voices.find(v => v.name === $("selVoice").value);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "id-ID";
+    u.rate = parseFloat($("selSpeed").value);
+    const myPos = chunkPos;
+    u.onstart = () => markSentence(myPos);
+    u.onend = () => { if (!playing || myPos !== chunkPos) return; chunkPos++; speakChunk(); };
+    u.onerror = e => { if (e.error === "interrupted" || e.error === "canceled") return; playing = false; updatePlayBtn(); };
+    synth.speak(u);
+  }
+  function markSentence(pos) {
+    const el = $("kNarasi");
+    if (pos < 0) { el.textContent = FITUR[fIdx].langkah[sIdx].narasi; return; }
+    el.innerHTML = chunks.map((c, i) => i === pos ? `<span class="kata-aktif">${esc(c)}</span>` : esc(c)).join(" ");
+  }
+  function onStepDone() {
+    const n = FITUR[fIdx].langkah.length;
+    if ($("chkAuto").checked && sIdx < n - 1) setTimeout(() => { if (playing) go(sIdx + 1, true); }, 650);
+    else { playing = false; updatePlayBtn(); }
+  }
+  function cancelSpeech() { chunkPos = 1e9; if (synth) synth.cancel(); chunkPos = 0; }
+  function stop() { playing = false; cancelSpeech(); updatePlayBtn(); }
+  function updatePlayBtn() { $("btnPlay").textContent = playing ? "❚❚ Jeda narasi" : "▶ Putar narasi"; }
+
+  $("btnPlay").addEventListener("click", () => {
+    if (playing) { stop(); markSentence(-1); } else speakStep();
+  });
+  $("btnPrev").addEventListener("click", () => go(sIdx - 1, playing));
+  $("btnNext").addEventListener("click", () => go(sIdx + 1, playing));
+  $("selSpeed").addEventListener("change", () => { if (playing) { cancelSpeech(); speakStep(); } });
+  document.addEventListener("keydown", e => {
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+    if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); $("btnPlay").click(); }
+    else if (e.key === "ArrowRight") go(sIdx + 1, playing);
+    else if (e.key === "ArrowLeft") go(sIdx - 1, playing);
+  });
+  window.addEventListener("resize", placePaket);
+  render();
+})();
+</script>
+</body>
+</html>

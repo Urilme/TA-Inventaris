@@ -159,10 +159,41 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")   // host activity utk createComposeRule()
 }
 
+// Pemetaan nama kelompok (dipakai di -Pkelompok) → FQCN interface penanda @Category.
+// Dipakai untuk memfilter unit test per kelompok Black-Box agar bisa di-screenshot satu panel
+// Test Results per kelompok. Lihat src/test/java/com/ta/konstruksi/kelompok/.
+val kelompokCategory = mapOf(
+    "Autentikasi"  to "com.ta.konstruksi.kelompok.KelompokAutentikasi",
+    "Katalog"      to "com.ta.konstruksi.kelompok.KelompokKatalog",
+    "Mutasi"       to "com.ta.konstruksi.kelompok.KelompokMutasi",
+    "Transfer"     to "com.ta.konstruksi.kelompok.KelompokTransfer",
+    "Riwayat"      to "com.ta.konstruksi.kelompok.KelompokRiwayat",
+    "Sinkronisasi" to "com.ta.konstruksi.kelompok.KelompokSinkronisasi",
+    "Ketahanan"    to "com.ta.konstruksi.kelompok.KelompokKetahanan",
+    "Concurrency"  to "com.ta.konstruksi.kelompok.KelompokConcurrency",
+)
+
 // §10 — cetak status tiap test ke konsol sebagai checklist pass/fail per fitur
 tasks.withType<Test> {
     testLogging {
         events("passed", "failed", "skipped")
         showStandardStreams = false
+    }
+
+    // Filter opsional per kelompok Black-Box lewat properti Gradle:
+    //   ./gradlew testDebugUnitTest -Pkelompok=Autentikasi
+    // Hanya test ber-@Category(Kelompok...::class) yang cocok yang dijalankan. Tanpa -Pkelompok,
+    // SEMUA test berjalan seperti biasa. Mekanisme JUnit4 @Category ini juga berlaku untuk test
+    // Robolectric (runner-nya tetap JUnit4). Kalau nilai -Pkelompok tak dikenal → build gagal cepat
+    // dengan daftar pilihan yang valid, biar tidak diam-diam menjalankan 0 test.
+    val kelompok = (project.findProperty("kelompok") as String?)?.trim()
+    if (!kelompok.isNullOrEmpty()) {
+        val category = kelompokCategory[kelompok] ?: throw GradleException(
+            "Properti -Pkelompok='$kelompok' tidak dikenal. Pilihan: ${kelompokCategory.keys.joinToString(", ")}"
+        )
+        useJUnit { includeCategories(category) }
+        // Saat memfilter per kelompok, paksa task selalu dijalankan ulang supaya panel Test Results
+        // di Android Studio tidak kosong gara-gara hasil sebelumnya dianggap up-to-date.
+        outputs.upToDateWhen { false }
     }
 }

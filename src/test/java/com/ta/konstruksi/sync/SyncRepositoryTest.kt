@@ -19,6 +19,10 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import org.junit.experimental.categories.Category
+import com.ta.konstruksi.kelompok.KelompokSinkronisasi
+import com.ta.konstruksi.kelompok.KelompokTransfer
+import com.ta.konstruksi.kelompok.KelompokKetahanan
 
 /**
  * Uji delta sync (state machine PENDING → IN_TRANSIT → SYNCED / rollback PENDING).
@@ -77,6 +81,7 @@ class SyncRepositoryTest {
     )
 
     @Test
+    @Category(KelompokSinkronisasi::class)
     fun `sync mutasi PENDING sukses menandai SYNCED`() = runTest {
         coEvery { userSessionDao.getSession() } returns null
         coEvery { mutasiDao.getPendingBatch(Constants.SYNC_BATCH_SIZE) } returns listOf(entity)
@@ -89,6 +94,7 @@ class SyncRepositoryTest {
     }
 
     @Test
+    @Category(KelompokKetahanan::class)
     fun `sync mutasi gagal mengembalikan status ke PENDING`() = runTest {
         coEvery { userSessionDao.getSession() } returns null
         coEvery { mutasiDao.getPendingBatch(Constants.SYNC_BATCH_SIZE) } returns listOf(entity)
@@ -103,6 +109,7 @@ class SyncRepositoryTest {
     // ---- B1: batch unggah terbatas + deteksi sisa antrean ----
 
     @Test
+    @Category(KelompokSinkronisasi::class)
     fun `sync mutasi hanya mengunggah satu batch (SYNC_BATCH_SIZE) per siklus`() = runTest {
         val batch = (1..Constants.SYNC_BATCH_SIZE).map { entity.copy(id_transaksi = "TX$it") }
         coEvery { userSessionDao.getSession() } returns null
@@ -118,6 +125,7 @@ class SyncRepositoryTest {
     }
 
     @Test
+    @Category(KelompokSinkronisasi::class)
     fun `hasPendingSync true bila salah satu koleksi masih menyisakan antrean`() = runTest {
         coEvery { katalogDao.countPendingSync() } returns 0
         coEvery { mutasiDao.countPending() } returns 3   // sisa > 0 → perlu siklus lanjutan
@@ -127,6 +135,7 @@ class SyncRepositoryTest {
     }
 
     @Test
+    @Category(KelompokSinkronisasi::class)
     fun `hasPendingSync false bila semua koleksi tuntas`() = runTest {
         coEvery { katalogDao.countPendingSync() } returns 0
         coEvery { mutasiDao.countPending() } returns 0
@@ -136,6 +145,7 @@ class SyncRepositoryTest {
     }
 
     @Test
+    @Category(KelompokTransfer::class)
     fun `pull registry proyek mengganti cache lokal bila server mengembalikan data`() = runTest {
         val remote = listOf(ProyekEntity(id_proyek = "PRJ-001", nama_proyek = "Proyek A"))
         coEvery { firestore.pullProyek() } returns remote
@@ -147,6 +157,7 @@ class SyncRepositoryTest {
     }
 
     @Test
+    @Category(KelompokTransfer::class)
     fun `pull registry proyek tidak menghapus cache saat server mengembalikan daftar kosong`() = runTest {
         coEvery { firestore.pullProyek() } returns emptyList()
 
@@ -160,6 +171,7 @@ class SyncRepositoryTest {
     // pullLatestKatalog() memajukan kursor delta memakai result.latestServerMillis dari server,
     // bukan System.currentTimeMillis() perangkat, sehingga jam device tidak berpengaruh.
     @Test
+    @Category(KelompokSinkronisasi::class)
     fun `kursor delta sync dimajukan memakai server_timestamp bukan jam perangkat`() = runTest {
         coEvery { userSessionDao.getSession() } returns com.ta.konstruksi.data.local.entity.UserSessionEntity(
             id_mandor = "M1", nama = "Budi", username = "budi", role = "mandor",
@@ -180,6 +192,7 @@ class SyncRepositoryTest {
     // ---- Pull mutasi (delta + FK guard + LWW + kursor terpisah) ----
 
     @Test
+    @Category(KelompokSinkronisasi::class)
     fun `pull mutasi menyimpan entri baru dan memajukan kursor last_sync_mutasi`() = runTest {
         coEvery { userSessionDao.getSession() } returns session(lastSyncMutasi = 0L)
         coEvery { firestore.pullMutasi(0L, "PRJ-001") } returns
@@ -196,6 +209,7 @@ class SyncRepositoryTest {
     }
 
     @Test
+    @Category(KelompokSinkronisasi::class)
     fun `pull mutasi melewati entri yang katalognya belum ada (FK guard)`() = runTest {
         coEvery { userSessionDao.getSession() } returns session()
         coEvery { firestore.pullMutasi(any(), any()) } returns
@@ -209,6 +223,7 @@ class SyncRepositoryTest {
     }
 
     @Test
+    @Category(KelompokSinkronisasi::class)
     fun `pull mutasi tidak menimpa entri lokal yang masih PENDING`() = runTest {
         coEvery { userSessionDao.getSession() } returns session()
         coEvery { firestore.pullMutasi(any(), any()) } returns
@@ -226,6 +241,7 @@ class SyncRepositoryTest {
     // ---- Pull transfer (delta + LWW + kursor terpisah) ----
 
     @Test
+    @Category(KelompokSinkronisasi::class)
     fun `pull transfer menyimpan entri baru dan memajukan kursor last_sync_transfer`() = runTest {
         coEvery { userSessionDao.getSession() } returns session(namaProyek = "Proyek B", lastSyncTransfer = 0L)
         coEvery { firestore.pullTransfer(0L, "Proyek B") } returns
@@ -235,11 +251,12 @@ class SyncRepositoryTest {
         val result = repo().pullLatestTransfer()
 
         assertThat(result.isSuccess).isTrue()
-        coVerify { transferDao.insert(match { it.id_transfer == "TRX1" }) }
+        coVerify { transferDao.terapkanTransferRemote(match { it.id_transfer == "TRX1" }, "Proyek B") }
         coVerify { userSessionDao.updateLastSyncTransfer(700L) }
     }
 
     @Test
+    @Category(KelompokSinkronisasi::class)
     fun `pull transfer LWW - versi server lebih lama tidak menimpa lokal SYNCED`() = runTest {
         coEvery { userSessionDao.getSession() } returns session(namaProyek = "Proyek B")
         coEvery { firestore.pullTransfer(any(), any()) } returns
@@ -250,6 +267,73 @@ class SyncRepositoryTest {
         val result = repo().pullLatestTransfer()
 
         assertThat(result.isSuccess).isTrue()
-        coVerify(exactly = 0) { transferDao.insert(any()) }            // lokal menang LWW
+        coVerify(exactly = 0) { transferDao.terapkanTransferRemote(any(), any()) } // lokal menang LWW
+    }
+
+    @Test
+    @Category(KelompokTransfer::class)
+    fun `pull transfer DIBATALKAN diteruskan ke DAO bersama nama proyek aktif pengirim`() = runTest {
+        // Perangkat PENGIRIM (Proyek A) menarik status DIBATALKAN dari penerima. Pengembalian stok
+        // dilakukan atomik di DAO (terapkanTransferRemote) — di sini dipastikan repo memanggilnya
+        // dengan nama proyek aktif, bukan insert polos.
+        coEvery { userSessionDao.getSession() } returns session(namaProyek = "Proyek A")
+        coEvery { firestore.pullTransfer(any(), "Proyek A") } returns
+            FirestoreDataSource.TransferPullResult(
+                items = listOf(remoteTransfer(ts = 900L, status = "DIBATALKAN")), latestServerMillis = 950L
+            )
+        coEvery { transferDao.getById("TRX1") } returns
+            remoteTransfer(ts = 100L, status = "IN_TRANSIT").copy(sync_status = "SYNCED")
+
+        val result = repo().pullLatestTransfer()
+
+        assertThat(result.isSuccess).isTrue()
+        coVerify(exactly = 1) {
+            transferDao.terapkanTransferRemote(match { it.status_transfer == "DIBATALKAN" }, "Proyek A")
+        }
+        coVerify(exactly = 0) { transferDao.insert(any()) }
+    }
+
+    // ================== Skenario Black-Box No. 99–100 (pull katalog LWW) ==================
+    // pullLatestKatalog() meng-upsert SELURUH entitas remote bila boleh menimpa (lokal SYNCED &
+    // local_timestamp remote lebih baru). Jadi perubahan stok_minimum / satuan dari server ikut
+    // tersimpan. FirestoreDataSource di-mock (simulasi data dari website admin, tanpa server nyata).
+
+    private fun localKatalogSynced(ts: Long, satuan: String = "sak", stokMin: Int = 5) =
+        MasterKatalogEntity(
+            sku_id = "SKU-1", kategori = "bahan", nama_barang = "Semen", satuan = satuan,
+            stok_lokal = 10, stok_minimum = stokMin, id_proyek = "PRJ-001",
+            sync_status = "SYNCED", local_timestamp = ts
+        )
+
+    /** BB-099: katalog server punya stok_minimum baru & local_timestamp lebih baru → lokal ikut berubah. */
+    @Test
+    @Category(KelompokSinkronisasi::class)
+    fun `pull katalog menerapkan stok_minimum baru dari server (LWW)`() = runTest {
+        coEvery { userSessionDao.getSession() } returns session()   // last_sync_timestamp = 0 → since 0
+        val remote = localKatalogSynced(ts = 200L, stokMin = 99)    // nilai server terbaru
+        coEvery { firestore.pullKatalog(0L, "PRJ-001") } returns
+            FirestoreDataSource.PullResult(items = listOf(remote), latestServerMillis = 500L)
+        coEvery { katalogDao.getKatalogBySku("SKU-1") } returns localKatalogSynced(ts = 100L, stokMin = 5)
+
+        val result = repo().pullLatestKatalog()
+
+        assertThat(result.isSuccess).isTrue()
+        coVerify { katalogDao.upsert(match { it.stok_minimum == 99 }) }   // stok_minimum lokal ikut berubah
+    }
+
+    /** BB-100: katalog server punya satuan baru & local_timestamp lebih baru → lokal ikut berubah. */
+    @Test
+    @Category(KelompokSinkronisasi::class)
+    fun `pull katalog menerapkan satuan baru dari server (LWW)`() = runTest {
+        coEvery { userSessionDao.getSession() } returns session()
+        val remote = localKatalogSynced(ts = 200L, satuan = "box")  // satuan server terbaru
+        coEvery { firestore.pullKatalog(0L, "PRJ-001") } returns
+            FirestoreDataSource.PullResult(items = listOf(remote), latestServerMillis = 500L)
+        coEvery { katalogDao.getKatalogBySku("SKU-1") } returns localKatalogSynced(ts = 100L, satuan = "sak")
+
+        val result = repo().pullLatestKatalog()
+
+        assertThat(result.isSuccess).isTrue()
+        coVerify { katalogDao.upsert(match { it.satuan == "box" }) }      // satuan lokal ikut berubah
     }
 }

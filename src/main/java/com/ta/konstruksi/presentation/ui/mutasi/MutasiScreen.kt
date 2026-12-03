@@ -52,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +71,9 @@ import com.ta.konstruksi.domain.model.MasterKatalog
 import com.ta.konstruksi.presentation.ui.component.AppDropdownItem
 import com.ta.konstruksi.presentation.ui.component.AppDropdownMenu
 import com.ta.konstruksi.presentation.ui.component.BarangPickerDialog
+import com.ta.konstruksi.presentation.ui.component.JenisMutasiSaver
+import com.ta.konstruksi.presentation.ui.component.KondisiBarangSaver
+import com.ta.konstruksi.presentation.ui.component.MasterKatalogSaver
 import com.ta.konstruksi.presentation.ui.component.NetworkBadge
 import com.ta.konstruksi.presentation.ui.theme.AppBackground
 import com.ta.konstruksi.presentation.ui.theme.BorderInput
@@ -102,20 +106,23 @@ fun MutasiScreen(
     val katalogList by katalogViewModel.katalogList.collectAsStateWithLifecycle()
     val session by mutasiViewModel.session.collectAsStateWithLifecycle()
 
-    var jenis by remember { mutableStateOf(initialJenis) }
+    // Isian pengguna dijaga dengan rememberSaveable agar bertahan melewati rotasi layar / config
+    // change (Black-Box No. 36). Enum & data class memakai Saver kustom (lihat FormSavers.kt).
+    var jenis by rememberSaveable(stateSaver = JenisMutasiSaver) { mutableStateOf(initialJenis) }
     val kategoriList = remember(katalogList) { katalogList.map { it.kategori }.distinct().sorted() }
-    var selectedKategori by remember { mutableStateOf("") }
-    var selectedItem by remember { mutableStateOf<MasterKatalog?>(null) }
+    var selectedKategori by rememberSaveable { mutableStateOf("") }
+    var selectedItem by rememberSaveable(stateSaver = MasterKatalogSaver) { mutableStateOf<MasterKatalog?>(null) }
     // Jumlah disimpan sebagai teks agar bisa diketik langsung (bukan hanya stepper)
-    var jumlahText by remember { mutableStateOf("1") }
+    var jumlahText by rememberSaveable { mutableStateOf("1") }
     val jumlah = jumlahText.toIntOrNull()?.coerceAtLeast(0) ?: 0
-    var kondisi by remember { mutableStateOf(KondisiBarang.BAIK) }
-    var lokasiPenggunaan by remember { mutableStateOf("") }
-    var penanggungjawab by remember { mutableStateOf("") }
-    var penanggungjawabTouched by remember { mutableStateOf(false) }
-    var pjEditable by remember { mutableStateOf(false) }
-    var catatan by remember { mutableStateOf("") }
+    var kondisi by rememberSaveable(stateSaver = KondisiBarangSaver) { mutableStateOf(KondisiBarang.BAIK) }
+    var lokasiPenggunaan by rememberSaveable { mutableStateOf("") }
+    var penanggungjawab by rememberSaveable { mutableStateOf("") }
+    var penanggungjawabTouched by rememberSaveable { mutableStateOf(false) }
+    var pjEditable by rememberSaveable { mutableStateOf(false) }
+    var catatan by rememberSaveable { mutableStateOf("") }
 
+    // State UI sesaat (visibilitas dialog) tidak perlu ikut disimpan — cukup remember biasa.
     var showBarangPicker by remember { mutableStateOf(false) }
     var showConfirm by remember { mutableStateOf(false) }
     var showSuccess by remember { mutableStateOf(false) }

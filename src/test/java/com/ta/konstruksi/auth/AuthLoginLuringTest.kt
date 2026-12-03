@@ -6,6 +6,8 @@ import com.ta.konstruksi.data.repository.AuthRepositoryImpl
 import com.ta.konstruksi.util.PasswordHasher
 import io.mockk.mockk
 import org.junit.Test
+import org.junit.experimental.categories.Category
+import com.ta.konstruksi.kelompok.KelompokAutentikasi
 
 /**
  * Uji keputusan login LURING (C1) via [AuthRepositoryImpl.verifikasiLuring] — dipisah dari
@@ -25,6 +27,7 @@ class AuthLoginLuringTest {
         )
 
     @Test
+    @Category(KelompokAutentikasi::class)
     fun `luring dengan sandi benar berhasil`() {
         val v = PasswordHasher.hash("rahasia123")
         val result = repo().verifikasiLuring(sessionEntity(pwHash = v.hashB64, pwSalt = v.saltB64), "budi", "rahasia123")
@@ -32,6 +35,7 @@ class AuthLoginLuringTest {
     }
 
     @Test
+    @Category(KelompokAutentikasi::class)
     fun `luring dengan sandi salah ditolak meski username cocok`() {
         val v = PasswordHasher.hash("rahasia123")
         val result = repo().verifikasiLuring(sessionEntity(pwHash = v.hashB64, pwSalt = v.saltB64), "budi", "sandiSALAH")
@@ -39,12 +43,14 @@ class AuthLoginLuringTest {
     }
 
     @Test
+    @Category(KelompokAutentikasi::class)
     fun `sesi lama tanpa verifier fallback ke cocok-username`() {
         val result = repo().verifikasiLuring(sessionEntity(pwHash = "", pwSalt = ""), "budi", "sandi apa pun")
         assertThat(result.isSuccess).isTrue()   // kompatibilitas: verifier terisi saat online berikutnya
     }
 
     @Test
+    @Category(KelompokAutentikasi::class)
     fun `luring gagal bila tidak ada sesi lokal`() {
         val result = repo().verifikasiLuring(null, "budi", "rahasia123")
         assertThat(result.isFailure).isTrue()

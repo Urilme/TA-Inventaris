@@ -23,6 +23,13 @@ abstract class LogMutasiDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insert(mutasi: LogMutasiEntity)
 
+    // Jaga-jaga FK log_mutasi.id_proyek → proyek.id_proyek (MIGRATION_9_10): proyek aktif
+    // perangkat bisa saja belum sempat tersinkron ke cache lokal (mis. mutasi pertama dicatat
+    // sebelum registry proyek pernah ditarik). INSERT OR IGNORE — tidak menimpa baris yang sudah
+    // ada, dan nama aslinya akan menimpa placeholder ini otomatis saat sinkronisasi berikutnya.
+    @Query("INSERT OR IGNORE INTO proyek (id_proyek, nama_proyek) VALUES (:idProyek, :namaFallback)")
+    abstract suspend fun ensureProyekAda(idProyek: String, namaFallback: String)
+
     // Sertakan IN_TRANSIT agar item yang tersinkron terputus dipulihkan pada siklus berikutnya
     @Query("SELECT * FROM log_mutasi WHERE sync_status IN ('PENDING', 'IN_TRANSIT')")
     abstract suspend fun getPending(): List<LogMutasiEntity>

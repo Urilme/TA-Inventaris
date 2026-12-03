@@ -15,6 +15,9 @@ import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.categories.Category
+import com.ta.konstruksi.kelompok.KelompokKatalog
+import com.ta.konstruksi.kelompok.KelompokSinkronisasi
 
 /** Uji tambah barang: muncul di daftar dengan SKU auto-generate & status PENDING. */
 class KatalogViewModelTest {
@@ -30,6 +33,7 @@ class KatalogViewModelTest {
     private fun buatVm() = KatalogViewModel(katalog, syncScheduler)
 
     @Test
+    @Category(KelompokKatalog::class)
     fun `tambah katalog memunculkan barang dengan SKU auto dan status PENDING`() = runTest {
         val vm = buatVm()
         vm.katalogList.test {
@@ -53,6 +57,7 @@ class KatalogViewModelTest {
     }
 
     @Test
+    @Category(KelompokSinkronisasi::class)
     fun `tambah katalog memicu sinkronisasi otomatis`() = runTest {
         val vm = buatVm()
         vm.tambahKatalog(KategoriBarang.ALAT, "Bor Bosch", "unit", 5)
@@ -60,6 +65,7 @@ class KatalogViewModelTest {
     }
 
     @Test
+    @Category(KelompokKatalog::class)
     fun `SKU auto-generate berformat SKU- dan unik`() = runTest {
         val vm = buatVm()
         vm.tambahKatalog(KategoriBarang.BAHAN, "Pasir", "m3", 10)
@@ -73,7 +79,42 @@ class KatalogViewModelTest {
         }
     }
 
+    /** BB-070: tambah barang tanpa stok minimum (opsional) → tersimpan dengan stok_minimum 0. */
     @Test
+    @Category(KelompokKatalog::class)
+    fun `tambah barang tanpa stok minimum tersimpan dengan minimum nol`() = runTest {
+        val vm = buatVm()
+        vm.katalogList.test {
+            assertThat(awaitItem()).isEmpty()
+            // Tanpa argumen stokMinimum → default 0 (opsional).
+            vm.tambahKatalog(KategoriBarang.BAHAN, "Paku 7 cm", "kg", stokAwal = 0)
+            val after = awaitItem()
+            assertThat(after).hasSize(1)
+            assertThat(after[0].stok_minimum).isEqualTo(0)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /** BB-071: SKU dibuat otomatis berformat "SKU-" + 8 heksadesimal huruf besar, dan unik. */
+    @Test
+    @Category(KelompokKatalog::class)
+    fun `SKU dibuat otomatis berformat SKU- delapan hex dan unik`() = runTest {
+        val vm = buatVm()
+        vm.tambahKatalog(KategoriBarang.ALAT, "Bor", "unit", 1)
+        vm.tambahKatalog(KategoriBarang.ALAT, "Gerinda", "unit", 1)
+        vm.katalogList.test {
+            val list = awaitItem()
+            assertThat(list).hasSize(2)
+            // Format sebenarnya di kode (UuidGenerator.generateSkuId): "SKU-" + 8 hex (0-9A-F), BUKAN UUID penuh.
+            val pola = Regex("^SKU-[0-9A-F]{8}$")
+            assertThat(list.all { pola.matches(it.sku_id) }).isTrue()
+            assertThat(list.map { it.sku_id }.toSet()).hasSize(2)   // unik
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    @Category(KelompokKatalog::class)
     fun `hapus barang tanpa riwayat berhasil dan menghapus dari daftar`() = runTest {
         katalog.put(masterKatalog(sku = "SKU-1", nama = "Semen"))
         val vm = buatVm()
@@ -85,6 +126,7 @@ class KatalogViewModelTest {
     }
 
     @Test
+    @Category(KelompokKatalog::class)
     fun `hapus barang yang punya riwayat mutasi ditolak dan barang tetap ada`() = runTest {
         katalog.put(masterKatalog(sku = "SKU-1", nama = "Semen"))
         katalog.skuBerriwayat.add("SKU-1")   // barang sudah punya riwayat → hapus dilarang

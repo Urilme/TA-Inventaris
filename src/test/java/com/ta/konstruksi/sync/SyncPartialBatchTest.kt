@@ -1,5 +1,7 @@
 package com.ta.konstruksi.sync
 
+import com.ta.konstruksi.kelompok.KelompokConcurrency
+import org.junit.experimental.categories.Category
 import com.google.common.truth.Truth.assertThat
 import com.ta.konstruksi.data.local.dao.LogMutasiDao
 import com.ta.konstruksi.data.local.dao.ProyekDao
@@ -22,6 +24,7 @@ import org.junit.Test
  * IN_TRANSIT dulu, lalu diunggah satu per satu; item gagal di-rollback ke PENDING dan loop
  * berhenti, item sesudahnya tetap IN_TRANSIT (aman karena ikut retry berikutnya).
  */
+@Category(KelompokConcurrency::class)
 class SyncPartialBatchTest {
 
     private val mutasiDao = mockk<LogMutasiDao>(relaxed = true)

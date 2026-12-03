@@ -1,5 +1,7 @@
 package com.ta.konstruksi.sync
 
+import com.ta.konstruksi.kelompok.KelompokConcurrency
+import org.junit.experimental.categories.Category
 import com.google.common.truth.Truth.assertThat
 import com.ta.konstruksi.domain.repository.SyncRepository
 import com.ta.konstruksi.domain.usecase.sync.TriggerSyncUseCase
@@ -15,6 +17,7 @@ import org.junit.Test
  * Membuktikan urutan push (katalog→mutasi→transfer) mendahului pull (katalog→proyek), success
  * bila semua lancar, dan failure "Sync sebagian gagal" bila ada push yang gagal (pull tetap jalan).
  */
+@Category(KelompokConcurrency::class)
 class TriggerSyncOrderTest {
 
     private val repo = mockk<SyncRepository>()
