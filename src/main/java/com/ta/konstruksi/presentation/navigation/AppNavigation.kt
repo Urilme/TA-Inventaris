@@ -4,6 +4,14 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -90,7 +99,15 @@ fun AppNavigation(
         }
     }
 
-    NavHost(navController = navController, startDestination = startDestination) {
+    NavHost(
+        navController = navController,
+        startDestination = startDestination,
+        modifier = Modifier.background(AppBackground),
+        enterTransition = { pageEnter(back = false) },
+        exitTransition = { pageExit(back = false) },
+        popEnterTransition = { pageEnter(back = true) },
+        popExitTransition = { pageExit(back = true) }
+    ) {
 
         composable(Screen.Login.route) {
             LoginScreen(
@@ -187,6 +204,41 @@ fun AppNavigation(
             )
         }
     }
+}
+
+private val bottomTabRoutes = setOf(
+    Screen.Dashboard.route,
+    Screen.Katalog.route,
+    Screen.Transfer.route,
+    Screen.Riwayat.route
+)
+
+private const val FADE_DURATION_MS = 120
+private const val PAGE_DURATION_MS = 220
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.useFadeOnly(): Boolean {
+    val from = initialState.destination.route
+    val to = targetState.destination.route
+    return from == Screen.Login.route || to == Screen.Login.route ||
+        (from in bottomTabRoutes && to in bottomTabRoutes)
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.pageEnter(back: Boolean): EnterTransition {
+    if (useFadeOnly()) return fadeIn(tween(FADE_DURATION_MS))
+
+    return fadeIn(tween(PAGE_DURATION_MS)) +
+        slideInHorizontally(tween(PAGE_DURATION_MS)) { width ->
+            if (back) -width / 9 else width / 6
+        }
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.pageExit(back: Boolean): ExitTransition {
+    if (useFadeOnly()) return fadeOut(tween(FADE_DURATION_MS))
+
+    return fadeOut(tween(PAGE_DURATION_MS)) +
+        slideOutHorizontally(tween(PAGE_DURATION_MS)) { width ->
+            if (back) width / 6 else -width / 9
+        }
 }
 
 /**

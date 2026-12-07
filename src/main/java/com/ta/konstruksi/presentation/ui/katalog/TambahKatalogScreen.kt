@@ -56,6 +56,7 @@ import com.ta.konstruksi.presentation.ui.component.AppDropdownMenu
 import com.ta.konstruksi.presentation.ui.component.ConfirmActionDialog
 import com.ta.konstruksi.presentation.ui.component.ConfirmInfoRow
 import com.ta.konstruksi.presentation.ui.component.NetworkBadge
+import com.ta.konstruksi.presentation.ui.component.SuccessActionDialog
 import com.ta.konstruksi.presentation.ui.theme.AmberBg
 import com.ta.konstruksi.presentation.ui.theme.AmberBorder
 import com.ta.konstruksi.presentation.ui.theme.AppBackground
@@ -95,13 +96,9 @@ fun TambahKatalogScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showConfirm by remember { mutableStateOf(false) }
 
-    // Tunggu hasil simpan: kembali hanya jika sukses, tampilkan error bila gagal
     LaunchedEffect(uiState) {
         when (val s = uiState) {
-            is KatalogUiState.Success -> {
-                viewModel.resetUiState()
-                onBack()
-            }
+            is KatalogUiState.Success -> showConfirm = false
             is KatalogUiState.Error -> {
                 showConfirm = false
                 snackbarHostState.showSnackbar(s.message)
@@ -255,7 +252,7 @@ fun TambahKatalogScreen(
 
                 // TAMBAH button
                 val isSaving = uiState is KatalogUiState.Loading
-                val canSave = kategori.isNotEmpty() && namaBarang.isNotBlank() && satuan.isNotEmpty() && !isSaving
+                val canSave = kategori.isNotEmpty() && namaBarang.isNotBlank() && satuan.isNotEmpty() && !isSaving && uiState !is KatalogUiState.Success
                 Box(
                     modifier = Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(14.dp))
                         .background(if (canSave || isSaving) Navy else Color(0xFFB0BEC5))
@@ -274,7 +271,7 @@ fun TambahKatalogScreen(
                 }
 
                 // Guard konfirmasi sebelum barang baru ditambahkan ke katalog
-                if (showConfirm) {
+                if (showConfirm && uiState !is KatalogUiState.Success) {
                     ConfirmActionDialog(
                         icon = Icons.Default.AddBox,
                         accent = Navy,
@@ -307,5 +304,18 @@ fun TambahKatalogScreen(
         }
 
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
+    }
+
+    if (uiState is KatalogUiState.Success) {
+        SuccessActionDialog(
+            title = "Barang Berhasil Ditambahkan",
+            message = "${namaBarang.trim()} sudah tersimpan di katalog proyek. Gunakan Mutasi Masuk untuk menambah stok.",
+            doneLabel = "Kembali ke Katalog",
+            onDone = {
+                showConfirm = false
+                viewModel.resetUiState()
+                onBack()
+            }
+        )
     }
 }

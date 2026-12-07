@@ -26,11 +26,18 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 
 sealed class RiwayatItem {
-    data class Mutasi(val data: LogMutasi, val namaBarang: String = "", val kategori: String = "") : RiwayatItem()
-    data class Transfer(val data: TransferProyek, val namaBarang: String = "") : RiwayatItem()
+    data class Mutasi(
+        val data: LogMutasi,
+        val namaBarang: String = "",
+        val kategori: String = "",
+        val satuan: String = ""
+    ) : RiwayatItem()
+    data class Transfer(val data: TransferProyek, val namaBarang: String = "", val satuan: String = data.satuan) : RiwayatItem()
 
     val timestamp: Long get() = when (this) {
         is Mutasi -> data.local_timestamp
@@ -46,6 +53,8 @@ sealed class RiwayatItem {
     }
 }
 
+data class RentangTanggal(val mulai: LocalDate? = null, val akhir: LocalDate? = null)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class RiwayatViewModel @Inject constructor(
@@ -56,6 +65,8 @@ class RiwayatViewModel @Inject constructor(
 ) : ViewModel() {
 
     val filterState = MutableStateFlow<SyncStatus?>(null)
+    private val _rentangTanggal = MutableStateFlow(RentangTanggal())
+    val rentangTanggal: StateFlow<RentangTanggal> = _rentangTanggal
 
     // Jumlah data yang belum tersinkron (PENDING/IN_TRANSIT), reaktif langsung dari Room —
     // ditampilkan sebagai lencana di Riwayat dan berkurang sendiri saat sinkronisasi berhasil.
@@ -125,42 +136,47 @@ class RiwayatViewModel @Inject constructor(
         .map { !it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
-    val riwayatList: StateFlow<List<RiwayatItem>> = _limit.flatMapLatest { limit ->
-        combine(
-            // Riwayat difilter per proyek aktif (B3) & dibatasi LIMIT (B2) di lapisan repo/DAO.
-            mutasiRepository.getRiwayatMutasi(limit),
-            transferRepository.getRiwayatTransfer(limit),
-            katalogRepository.getAllKatalog(),
-            filterState,
-            combine(jenisFilter, hanyaTransfer) { j, t -> j to t }
-        ) { mutasiList, transferList, katalogList, filter, (jenis, transferSaja) ->
-            // Bila salah satu sumber penuh sampai LIMIT, kemungkinan masih ada baris lebih lama.
-            _canLoadMore.value = mutasiList.size >= limit || transferList.size >= limit
-            // Peta SKU -> nama barang agar riwayat menampilkan nama, bukan UUID
-            val namaBySku = katalogList.associate { it.sku_id to it.nama_barang }
-            // Peta SKU -> kategori: dipakai mengisi badge kategori pada kartu mutasi bahan/scaffolding
-            // (yang kondisi_barang-nya null) agar tidak menyisakan ruang kosong seperti kartu transfer.
-            val kategoriBySku = katalogList.associate { it.sku_id to it.kategori }
-            val items = mutableListOf<RiwayatItem>()
-            mutasiList.forEach {
-                items.add(RiwayatItem.Mutasi(it, namaBySku[it.sku_id].orEmpty(), kategoriBySku[it.sku_id].orEmpty()))
+    val riwayatList: StateFlow<List<RiwayatItem>> = combine(_limit, rentangTanggal, ::Pair)
+        .flatMapLatest { (limit, tanggal) ->
+            val zona = ZoneId.systemDefault()
+            val dari = tanggal.mulai?.atStartOfDay(zona)?.toInstant()?.toEpochMilli() ?: Long.MIN_VALUE
+            val sampai = tanggal.akhir?.plusDays(1)?.atStartOfDay(zona)?.toInstant()
+                ?.toEpochMilli()?.minus(1) ?: Long.MAX_VALUE
+            combine(
+                // Riwayat difilter per proyek aktif (B3) & dibatasi LIMIT (B2) di lapisan repo/DAO.
+                mutasiRepository.getRiwayatMutasi(limit, dari, sampai),
+                transferRepository.getRiwayatTransfer(limit, dari, sampai),
+                katalogRepository.getAllKatalog(),
+                filterState,
+                combine(jenisFilter, hanyaTransfer) { j, t -> j to t }
+            ) { mutasiList, transferList, katalogList, filter, (jenis, transferSaja) ->
+                // Bila salah satu sumber penuh sampai LIMIT, kemungkinan masih ada baris lebih lama.
+                _canLoadMore.value = mutasiList.size >= limit || transferList.size >= limit
+                // Peta SKU -> nama barang agar riwayat menampilkan nama, bukan UUID
+                val katalogBySku = katalogList.associateBy { it.sku_id }
+                val items = mutableListOf<RiwayatItem>()
+                mutasiList.forEach {
+                    val barang = katalogBySku[it.sku_id]
+                    items.add(RiwayatItem.Mutasi(it, barang?.nama_barang.orEmpty(), barang?.kategori.orEmpty(), barang?.satuan.orEmpty()))
+                }
+                // Transfer bersifat self-describing: bila SKU asal tidak ada di katalog proyek ini
+                // (mis. transfer antar-proyek yang diterima), pakai snapshot nama_barang dari TransferProyek
+                // agar tidak tampil "Barang tidak dikenal". Konsisten dgn TransferMasuk/TransferDetail.
+                transferList.forEach {
+                    val barang = katalogBySku[it.sku_id]
+                    val nama = barang?.nama_barang.orEmpty().ifBlank { it.nama_barang }
+                    val satuan = it.satuan.ifBlank { barang?.satuan.orEmpty() }
+                    items.add(RiwayatItem.Transfer(it, nama, satuan))
+                }
+                var hasil: List<RiwayatItem> = items.sortedByDescending { it.timestamp }
+                if (filter != null) hasil = hasil.filter { it.syncStatus == filter }
+                // Filter jenis mutasi hanya berlaku bagi mutasi; transfer (tak punya jenis_mutasi)
+                // disembunyikan saat filter jenis aktif — filter ini khusus arah gerak stok.
+                if (jenis != null) hasil = hasil.filter { it is RiwayatItem.Mutasi && it.data.jenis_mutasi == jenis }
+                if (transferSaja) hasil = hasil.filter { it is RiwayatItem.Transfer }
+                hasil
             }
-            // Transfer bersifat self-describing: bila SKU asal tidak ada di katalog proyek ini
-            // (mis. transfer antar-proyek yang diterima), pakai snapshot nama_barang dari TransferProyek
-            // agar tidak tampil "Barang tidak dikenal". Konsisten dgn TransferMasuk/TransferDetail.
-            transferList.forEach {
-                val nama = namaBySku[it.sku_id].orEmpty().ifBlank { it.nama_barang }
-                items.add(RiwayatItem.Transfer(it, nama))
-            }
-            var hasil: List<RiwayatItem> = items.sortedByDescending { it.timestamp }
-            if (filter != null) hasil = hasil.filter { it.syncStatus == filter }
-            // Filter jenis mutasi hanya berlaku bagi mutasi; transfer (tak punya jenis_mutasi)
-            // disembunyikan saat filter jenis aktif — filter ini khusus arah gerak stok.
-            if (jenis != null) hasil = hasil.filter { it is RiwayatItem.Mutasi && it.data.jenis_mutasi == jenis }
-            if (transferSaja) hasil = hasil.filter { it is RiwayatItem.Transfer }
-            hasil
-        }
-    }.onEach { _initialLoaded.value = true }
+        }.onEach { _initialLoaded.value = true }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun setFilter(status: SyncStatus?) {
@@ -177,9 +193,15 @@ class RiwayatViewModel @Inject constructor(
         if (aktif) jenisFilter.value = null
     }
 
-    /** Kosongkan semua filter (status sinkron & jenis). */
+    fun setRentangTanggal(rentang: RentangTanggal) {
+        if (rentang.mulai != null && rentang.akhir != null && rentang.mulai > rentang.akhir) return
+        _rentangTanggal.value = rentang
+    }
+
+    /** Kosongkan filter status sinkron, jenis, dan tanggal. */
     fun resetFilter() {
         filterState.value = null
+        _rentangTanggal.value = RentangTanggal()
         jenisFilter.value = null
         hanyaTransfer.value = false
     }

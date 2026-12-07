@@ -25,9 +25,9 @@ class MutasiRepositoryImpl @Inject constructor(
     override fun getAllMutasi(): Flow<List<LogMutasi>> =
         mutasiDao.getAllMutasi().map { list -> list.map { it.toDomain() } }
 
-    override fun getRiwayatMutasi(limit: Int): Flow<List<LogMutasi>> =
+    override fun getRiwayatMutasi(limit: Int, dari: Long, sampai: Long): Flow<List<LogMutasi>> =
         flow { emit(proyekAktif()) }.flatMapLatest { proyek ->
-            mutasiDao.getRiwayatMutasi(proyek, limit).map { list -> list.map { it.toDomain() } }
+            mutasiDao.getRiwayatMutasi(proyek, limit, dari, sampai).map { list -> list.map { it.toDomain() } }
         }
 
     // Insert log + update stok dalam satu transaksi atomik (mencegah race condition stok minus)

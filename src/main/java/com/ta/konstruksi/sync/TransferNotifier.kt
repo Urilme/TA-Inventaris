@@ -23,7 +23,7 @@ import javax.inject.Singleton
  * siklus sync berikutnya tidak memberi notifikasi ulang untuk transfer yang sama.
  */
 @Singleton
-class TransferNotifier @Inject constructor(
+class   TransferNotifier @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     fun ensureChannel() {

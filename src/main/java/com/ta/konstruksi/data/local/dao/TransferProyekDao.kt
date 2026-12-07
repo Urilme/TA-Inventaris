@@ -15,10 +15,11 @@ abstract class TransferProyekDao {
     // pengirim (asal) ATAU penerima (tujuan), terbaru dulu, dibatasi LIMIT. COLLATE NOCASE karena
     // proyek disimpan sebagai nama.
     @Query(
-        "SELECT * FROM transfer_proyek WHERE proyek_asal = :nama COLLATE NOCASE " +
-            "OR proyek_tujuan = :nama COLLATE NOCASE ORDER BY local_timestamp DESC LIMIT :limit"
+        "SELECT * FROM transfer_proyek WHERE (proyek_asal = :nama COLLATE NOCASE " +
+            "OR proyek_tujuan = :nama COLLATE NOCASE) " +
+            "AND local_timestamp BETWEEN :dari AND :sampai ORDER BY local_timestamp DESC LIMIT :limit"
     )
-    abstract fun getRiwayatTransfer(nama: String, limit: Int): Flow<List<TransferProyekEntity>>
+    abstract fun getRiwayatTransfer(nama: String, limit: Int, dari: Long, sampai: Long): Flow<List<TransferProyekEntity>>
 
     @Query("SELECT * FROM transfer_proyek WHERE id_transfer = :id")
     abstract suspend fun getById(id: String): TransferProyekEntity?

@@ -152,8 +152,8 @@ class FakeMutasiRepository(private val katalog: FakeKatalogRepository? = null) :
     override fun getAllMutasi(): Flow<List<LogMutasi>> = flow
 
     // Meniru getRiwayatMutasi DAO: filter proyek aktif + urut terbaru + LIMIT.
-    override fun getRiwayatMutasi(limit: Int): Flow<List<LogMutasi>> = flow.map { list ->
-        list.filter { activeProyek == null || it.id_proyek == activeProyek }
+    override fun getRiwayatMutasi(limit: Int, dari: Long, sampai: Long): Flow<List<LogMutasi>> = flow.map { list ->
+        list.filter { it.local_timestamp in dari..sampai && (activeProyek == null || it.id_proyek == activeProyek) }
             .sortedByDescending { it.local_timestamp }
             .take(limit)
     }
@@ -193,11 +193,11 @@ class FakeTransferRepository(private val katalog: FakeKatalogRepository? = null)
     override fun getAllTransfer(): Flow<List<TransferProyek>> = flow
 
     // Meniru getRiwayatTransfer DAO: transfer melibatkan proyek aktif (asal/tujuan) + urut + LIMIT.
-    override fun getRiwayatTransfer(limit: Int): Flow<List<TransferProyek>> = flow.map { list ->
+    override fun getRiwayatTransfer(limit: Int, dari: Long, sampai: Long): Flow<List<TransferProyek>> = flow.map { list ->
         list.filter {
-            activeNama == null ||
+            it.local_timestamp in dari..sampai && (activeNama == null ||
                 it.proyek_asal.equals(activeNama, ignoreCase = true) ||
-                it.proyek_tujuan.equals(activeNama, ignoreCase = true)
+                it.proyek_tujuan.equals(activeNama, ignoreCase = true))
         }.sortedByDescending { it.local_timestamp }.take(limit)
     }
 

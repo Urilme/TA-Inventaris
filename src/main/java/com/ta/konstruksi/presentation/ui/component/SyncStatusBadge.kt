@@ -11,7 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.HourglassEmpty
-import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,21 +29,28 @@ import com.ta.konstruksi.presentation.ui.theme.GreenBg
 import com.ta.konstruksi.presentation.ui.theme.GreenBorder
 import com.ta.konstruksi.presentation.ui.theme.GreenMain
 import com.ta.konstruksi.presentation.ui.theme.GreenText
+import com.ta.konstruksi.presentation.ui.theme.InfoBg
+import com.ta.konstruksi.presentation.ui.theme.InfoBorder
+import com.ta.konstruksi.presentation.ui.theme.Navy
 import com.ta.konstruksi.util.SyncStatus
 
 @Composable
-fun SyncStatusBadge(status: SyncStatus, modifier: Modifier = Modifier) {
+fun SyncStatusBadge(
+    status: SyncStatus,
+    modifier: Modifier = Modifier,
+    shortLabel: Boolean = false
+) {
     val (icon, label, bg, border, textColor, iconColor) = when (status) {
         SyncStatus.PENDING -> SyncBadgeStyle(
-            Icons.Default.HourglassEmpty, "MENUNGGU SINKRONISASI",
+            Icons.Default.HourglassEmpty, if (shortLabel) "Menunggu sinkron" else "MENUNGGU SINKRONISASI",
             AmberBg, AmberBorder, AmberText, AmberMain
         )
         SyncStatus.IN_TRANSIT -> SyncBadgeStyle(
-            Icons.Default.LocalShipping, "DALAM PERJALANAN",
-            AmberBg, AmberBorder, AmberText, AmberMain
+            Icons.Default.Sync, if (shortLabel) "Sedang sinkron" else "SEDANG SINKRON",
+            InfoBg, InfoBorder, Navy, Navy
         )
         SyncStatus.SYNCED -> SyncBadgeStyle(
-            Icons.Default.CheckCircle, "TERSINKRONISASI",
+            Icons.Default.CheckCircle, if (shortLabel) "Tersinkron" else "TERSINKRONISASI",
             GreenBg, GreenBorder, GreenText, GreenMain
         )
     }

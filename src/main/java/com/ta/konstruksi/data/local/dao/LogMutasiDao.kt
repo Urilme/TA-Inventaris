@@ -10,8 +10,8 @@ abstract class LogMutasiDao {
     abstract fun getAllMutasi(): Flow<List<LogMutasiEntity>>
 
     // Riwayat per proyek + berpaginasi (B2/B3): hanya mutasi proyek aktif, terbaru dulu, dibatasi LIMIT.
-    @Query("SELECT * FROM log_mutasi WHERE id_proyek = :proyek ORDER BY local_timestamp DESC LIMIT :limit")
-    abstract fun getRiwayatMutasi(proyek: String, limit: Int): Flow<List<LogMutasiEntity>>
+    @Query("SELECT * FROM log_mutasi WHERE id_proyek = :proyek AND local_timestamp BETWEEN :dari AND :sampai ORDER BY local_timestamp DESC LIMIT :limit")
+    abstract fun getRiwayatMutasi(proyek: String, limit: Int, dari: Long, sampai: Long): Flow<List<LogMutasiEntity>>
 
     @Query("SELECT * FROM log_mutasi WHERE id_transaksi = :id")
     abstract suspend fun getById(id: String): LogMutasiEntity?

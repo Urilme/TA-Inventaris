@@ -185,7 +185,7 @@ fun TransferDetailScreen(
                             val badgeLabel = when (transfer.status_transfer) {
                                 StatusTransfer.IN_TRANSIT -> "DALAM PERJALANAN"
                                 StatusTransfer.SELESAI -> "SELESAI"
-                                StatusTransfer.DIBATALKAN -> "DIBATALKAN"
+                                StatusTransfer.DIBATALKAN -> "DITOLAK / DIBATALKAN"
                             }
                             Row(
                                 modifier = Modifier.clip(RoundedCornerShape(999.dp))

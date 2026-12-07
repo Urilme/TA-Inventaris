@@ -14,7 +14,7 @@ interface TransferRepository {
      * Riwayat transfer yang MELIBATKAN proyek aktif (sebagai asal ATAU tujuan), terbaru dulu,
      * dibatasi [limit] (paginasi Riwayat).
      */
-    fun getRiwayatTransfer(limit: Int): Flow<List<TransferProyek>>
+    fun getRiwayatTransfer(limit: Int, dari: Long = Long.MIN_VALUE, sampai: Long = Long.MAX_VALUE): Flow<List<TransferProyek>>
 
     /**
      * Buat transfer secara ATOMIK & idempoten: tolak bila id_transfer sudah ada (ketukan ganda),

@@ -212,7 +212,7 @@ fun DetailBarangScreen(
                         if (adaRiwayat) {
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "Barang tidak dapat dihapus karena sudah memiliki riwayat mutasi.",
+                                "Ada riwayat mutasi.",
                                 fontSize = 12.sp, color = TextSubtle
                             )
                         }

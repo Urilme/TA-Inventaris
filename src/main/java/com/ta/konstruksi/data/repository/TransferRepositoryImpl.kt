@@ -27,9 +27,9 @@ class TransferRepositoryImpl @Inject constructor(
     override fun getAllTransfer(): Flow<List<TransferProyek>> =
         transferDao.getAllTransfer().map { list -> list.map { it.toDomain() } }
 
-    override fun getRiwayatTransfer(limit: Int): Flow<List<TransferProyek>> =
+    override fun getRiwayatTransfer(limit: Int, dari: Long, sampai: Long): Flow<List<TransferProyek>> =
         flow { emit(namaProyekAktif()) }.flatMapLatest { nama ->
-            transferDao.getRiwayatTransfer(nama, limit).map { list -> list.map { it.toDomain() } }
+            transferDao.getRiwayatTransfer(nama, limit, dari, sampai).map { list -> list.map { it.toDomain() } }
         }
 
     override suspend fun createTransfer(transfer: TransferProyek): HasilBuatTransfer =
