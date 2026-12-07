@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import androidx.navigation.compose.currentBackStackEntryAsState
 import com.ta.konstruksi.domain.model.TransferProyek
 import com.ta.konstruksi.presentation.navigation.Screen
 import com.ta.konstruksi.presentation.ui.component.NetworkBadge
@@ -96,18 +95,6 @@ fun TransferMasukScreen(
         viewModel.syncFeedback.collect { snackbarHostState.showSnackbar(syncFeedbackMessage(it)) }
     }
 
-    // Umpan balik dari konfirmasi/pembatalan di TransferDetailScreen (dikirim via savedStateHandle).
-    val navEntry by navController.currentBackStackEntryAsState()
-    LaunchedEffect(navEntry) {
-        val handle = navEntry?.savedStateHandle ?: return@LaunchedEffect
-        handle.getStateFlow<String?>("transfer_msg", null).collect { msg ->
-            if (!msg.isNullOrBlank()) {
-                snackbarHostState.showSnackbar(msg)
-                handle["transfer_msg"] = null
-            }
-        }
-    }
-
     Box(modifier = Modifier.fillMaxSize().background(AppBackground)) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Header
@@ -142,6 +129,7 @@ fun TransferMasukScreen(
             Box(modifier = Modifier.weight(1f)) {
                 AppPullToRefreshBox(
                     isRefreshing = isRefreshing,
+                    isOnline = isOnline,
                     onRefresh = { viewModel.refresh(isOnline) },
                     modifier = Modifier.fillMaxSize()
                 ) {

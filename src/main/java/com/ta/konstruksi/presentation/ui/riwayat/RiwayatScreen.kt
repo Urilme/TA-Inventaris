@@ -236,6 +236,7 @@ fun RiwayatScreen(
             Box(modifier = Modifier.weight(1f)) {
                 AppPullToRefreshBox(
                     isRefreshing = isRefreshing,
+                    isOnline = isOnline,
                     onRefresh = { viewModel.refresh(isOnline) },
                     modifier = Modifier.fillMaxSize()
                 ) {

@@ -83,7 +83,8 @@ import com.ta.konstruksi.util.SyncStatus
 @Composable
 fun KatalogScreen(
     navController: NavController,
-    viewModel: KatalogViewModel = hiltViewModel()
+    viewModel: KatalogViewModel = hiltViewModel(),
+    isOnline: Boolean = false
 ) {
     val katalogList by viewModel.katalogList.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
@@ -158,7 +159,8 @@ fun KatalogScreen(
             Box(modifier = Modifier.weight(1f)) {
                 AppPullToRefreshBox(
                     isRefreshing = isRefreshing,
-                    onRefresh = { viewModel.refresh() },
+                    isOnline = isOnline,
+                    onRefresh = { if (isOnline) viewModel.refresh() },
                     modifier = Modifier.fillMaxSize()
                 ) {
                     if (isLoading) {

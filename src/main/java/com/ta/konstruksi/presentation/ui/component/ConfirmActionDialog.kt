@@ -3,6 +3,7 @@ package com.ta.konstruksi.presentation.ui.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -59,6 +62,7 @@ fun ConfirmActionDialog(
     confirmColor: Color = Navy,
     confirmIcon: ImageVector = Icons.Default.Check,
     isProcessing: Boolean = false,
+    stackActions: Boolean = false,
     content: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     Dialog(onDismissRequest = { if (!isProcessing) onDismiss() }) {
@@ -93,32 +97,57 @@ fun ConfirmActionDialog(
 
             Spacer(Modifier.height(20.dp))
 
-            // Tombol: Batal (outline) + konfirmasi (terisi)
-            Row(modifier = Modifier.fillMaxWidth()) {
+            val cancelButton: @Composable (Modifier) -> Unit = { modifier ->
                 Box(
-                    modifier = Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(14.dp))
+                    modifier = modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
                         .border(1.5.dp, BorderInput, RoundedCornerShape(14.dp))
-                        .clickable(enabled = !isProcessing, onClick = onDismiss),
+                        .clickable(enabled = !isProcessing, onClick = onDismiss)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("Batal", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextSubtle)
                 }
-                Spacer(Modifier.width(12.dp))
+            }
+            val confirmButton: @Composable (Modifier) -> Unit = { modifier ->
                 Box(
-                    modifier = Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(14.dp))
+                    modifier = modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
                         .background(if (isProcessing) confirmColor.copy(alpha = 0.6f) else confirmColor)
-                        .clickable(enabled = !isProcessing, onClick = onConfirm),
+                        .clickable(enabled = !isProcessing, onClick = onConfirm)
+                        .padding(horizontal = if (stackActions) 16.dp else 4.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isProcessing) {
                         CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
                     } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Icon(confirmIcon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(confirmLabel, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(
+                                confirmLabel,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
+                }
+            }
+            if (stackActions) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    confirmButton(Modifier.fillMaxWidth())
+                    cancelButton(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    cancelButton(Modifier.weight(1f))
+                    confirmButton(Modifier.weight(1f))
                 }
             }
         }

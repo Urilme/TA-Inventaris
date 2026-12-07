@@ -165,7 +165,8 @@ fun DashboardScreen(
             Box(modifier = Modifier.weight(1f)) {
                 AppPullToRefreshBox(
                     isRefreshing = isRefreshing,
-                    onRefresh = { viewModel.refresh() },
+                    isOnline = isOnline,
+                    onRefresh = { if (isOnline) viewModel.refresh() },
                     modifier = Modifier.fillMaxSize()
                 ) {
             if (isLoading) {

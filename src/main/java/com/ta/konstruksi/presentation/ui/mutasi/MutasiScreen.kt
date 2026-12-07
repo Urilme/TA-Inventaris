@@ -1,8 +1,5 @@
 package com.ta.konstruksi.presentation.ui.mutasi
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -77,6 +73,7 @@ import com.ta.konstruksi.presentation.ui.component.MasterKatalogSaver
 import com.ta.konstruksi.presentation.ui.component.NetworkBadge
 import com.ta.konstruksi.presentation.ui.theme.AppBackground
 import com.ta.konstruksi.presentation.ui.theme.BorderInput
+import com.ta.konstruksi.presentation.ui.component.SuccessActionDialog
 import com.ta.konstruksi.presentation.ui.theme.GreenBg
 import com.ta.konstruksi.presentation.ui.theme.GreenMain
 import com.ta.konstruksi.presentation.ui.theme.InfoBg
@@ -475,6 +472,7 @@ fun MutasiScreen(
             onDismiss = { showBarangPicker = false },
             onSelect = { item ->
                 selectedItem = item
+                selectedKategori = item.kategori
                 jumlahText = "1"
                 showBarangPicker = false
             }
@@ -509,7 +507,10 @@ fun MutasiScreen(
 
     // Dialog sukses — animasi centang, hanya opsi Selesai
     if (showSuccess) {
-        MutasiSuccessDialog(
+        SuccessActionDialog(
+            title = "Data Tersimpan",
+            message = "Mutasi tersimpan secara offline dan akan disinkronkan otomatis saat online.",
+            doneLabel = "SELESAI",
             onDone = {
                 showSuccess = false
                 mutasiViewModel.reset()
@@ -662,54 +663,6 @@ private fun ConfirmDetailRow(icon: androidx.compose.ui.graphics.vector.ImageVect
             fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextPrimary,
             modifier = Modifier.weight(1f)
         )
-    }
-}
-
-/**
- * Dialog sukses dengan animasi centang yang memantul (spring) — hanya opsi Selesai.
- */
-@Composable
-private fun MutasiSuccessDialog(onDone: () -> Unit) {
-    var animate by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { animate = true }
-    val scale by animateFloatAsState(
-        targetValue = if (animate) 1f else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "checkScale"
-    )
-
-    Dialog(onDismissRequest = onDone) {
-        Column(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(26.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier.size(96.dp).scale(scale).clip(CircleShape).background(GreenBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier.size(64.dp).clip(CircleShape).background(GreenMain),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = "Berhasil", tint = Color.White, modifier = Modifier.size(38.dp))
-                }
-            }
-            Spacer(Modifier.height(18.dp))
-            Text("Data Tersimpan", fontSize = 19.sp, fontWeight = FontWeight.Black, color = Navy)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Mutasi tersimpan secara offline dan akan disinkronkan otomatis saat online.",
-                fontSize = 13.sp, color = TextSubtle, textAlign = TextAlign.Center, lineHeight = 19.sp
-            )
-            Spacer(Modifier.height(22.dp))
-            Box(
-                modifier = Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(14.dp))
-                    .background(Navy).clickable(onClick = onDone),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("SELESAI", fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, color = Color.White)
-            }
-        }
     }
 }
 

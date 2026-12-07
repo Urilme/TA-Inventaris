@@ -108,7 +108,7 @@ fun AppNavigation(
         }
 
         composable(Screen.Katalog.route) {
-            KatalogScreen(navController = navController)
+            KatalogScreen(navController = navController, isOnline = isOnline)
         }
 
         composable(Screen.TambahKatalog.route) {
@@ -168,11 +168,6 @@ fun AppNavigation(
             TransferDetailScreen(
                 idTransfer = transferId,
                 onBack = { navController.popBackStack() },
-                onSuccess = { pesan ->
-                    // Bawa umpan balik ke layar sebelumnya (Transfer Masuk) sebagai snackbar.
-                    navController.previousBackStackEntry?.savedStateHandle?.set("transfer_msg", pesan)
-                    navController.popBackStack()
-                },
                 isOnline = isOnline
             )
         }

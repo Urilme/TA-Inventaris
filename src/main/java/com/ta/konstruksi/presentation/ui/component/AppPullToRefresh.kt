@@ -19,24 +19,28 @@ import com.ta.konstruksi.presentation.ui.theme.Navy
 @Composable
 fun AppPullToRefreshBox(
     isRefreshing: Boolean,
+    isOnline: Boolean,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
     val state = rememberPullToRefreshState()
+    val showRefreshing = isOnline && isRefreshing
     PullToRefreshBox(
-        isRefreshing = isRefreshing,
+        isRefreshing = showRefreshing,
         onRefresh = onRefresh,
         modifier = modifier,
         state = state,
         indicator = {
-            PullToRefreshDefaults.Indicator(
-                state = state,
-                isRefreshing = isRefreshing,
-                modifier = Modifier.align(Alignment.TopCenter),
-                containerColor = Color.White,
-                color = Navy
-            )
+            if (isOnline) {
+                PullToRefreshDefaults.Indicator(
+                    state = state,
+                    isRefreshing = showRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    containerColor = Color.White,
+                    color = Navy
+                )
+            }
         },
         content = content
     )

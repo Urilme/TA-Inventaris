@@ -27,17 +27,17 @@ import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,10 +48,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ta.konstruksi.domain.model.TransferProyek
 import com.ta.konstruksi.presentation.ui.component.ConfirmActionDialog
 import com.ta.konstruksi.presentation.ui.component.ConfirmInfoRow
 import com.ta.konstruksi.presentation.ui.component.NetworkBadge
+import com.ta.konstruksi.presentation.ui.component.SuccessActionDialog
 import com.ta.konstruksi.presentation.ui.theme.AmberBg
 import com.ta.konstruksi.presentation.ui.theme.AmberBorder
 import com.ta.konstruksi.presentation.ui.theme.AmberMain
@@ -80,7 +80,6 @@ import java.util.Locale
 fun TransferDetailScreen(
     idTransfer: String,
     onBack: () -> Unit,
-    onSuccess: (String) -> Unit = {},
     isOnline: Boolean = false,
     viewModel: TransferViewModel = hiltViewModel()
 ) {
@@ -91,26 +90,9 @@ fun TransferDetailScreen(
     val katalogItem = transfer?.let { t -> katalogList.find { it.sku_id == t.sku_id } }
     var showConfirm by remember { mutableStateOf(false) }
     var showBatal by remember { mutableStateOf(false) }
-    val snackbarHostState = remember { SnackbarHostState() }
-    // Pesan sukses disiapkan saat aksi ditekan, lalu dibawa kembali ke Transfer Masuk sebagai snackbar.
-    var pesanSukses by remember { mutableStateOf("") }
-
-    LaunchedEffect(uiState) {
-        when (val s = uiState) {
-            // Kembali hanya setelah konfirmasi/pembatalan benar-benar tersimpan; bawa umpan balik.
-            is TransferUiState.Success -> {
-                viewModel.reset()
-                onSuccess(pesanSukses)
-            }
-            // Tetap di layar; tutup dialog & tampilkan pesan error.
-            is TransferUiState.Error -> {
-                showConfirm = false
-                showBatal = false
-                snackbarHostState.showSnackbar(s.message)
-            }
-            else -> {}
-        }
-    }
+    var aksiTolak by rememberSaveable(idTransfer) { mutableStateOf(false) }
+    var pesanSukses by rememberSaveable(idTransfer) { mutableStateOf("") }
+    val bisaTampilkanKonfirmasi = uiState is TransferUiState.Idle || uiState is TransferUiState.Loading
 
     Box(modifier = Modifier.fillMaxSize().background(AppBackground)) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -265,28 +247,29 @@ fun TransferDetailScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Cancel, null, tint = RedMain, modifier = Modifier.size(22.dp))
                                 Spacer(Modifier.width(10.dp))
-                                Text("Batalkan Transfer", fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp, color = RedMain)
+                                Text("Tolak Transfer", fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp, color = RedMain)
                             }
                         }
                     }
                 }
 
                 // Guard konfirmasi sebelum stok berpindah ke proyek penerima (status → SELESAI)
-                if (showConfirm) {
+                if (showConfirm && bisaTampilkanKonfirmasi) {
                     ConfirmActionDialog(
                         icon = Icons.Default.CheckCircle,
                         accent = GreenMain,
                         accentBg = GreenBg,
                         title = "Konfirmasi Penerimaan",
                         subtitle = "Aset diterima",
-                        message = "Stok akan ditambahkan ke katalog proyek Anda dan status transfer menjadi SELESAI. Pastikan aset sudah diterima secara fisik.",
+                        message = "Pastikan barang sudah tiba dan jumlahnya sesuai. Setelah dikonfirmasi, stok langsung bertambah di katalog proyek Anda.",
                         confirmLabel = "Ya, Terima",
                         confirmColor = GreenMain,
                         confirmIcon = Icons.Default.CheckCircle,
                         isProcessing = uiState is TransferUiState.Loading,
                         onDismiss = { showConfirm = false },
                         onConfirm = {
-                            pesanSukses = "Penerimaan dikonfirmasi: $namaBarang ×${transfer.jumlah} $satuan"
+                            aksiTolak = false
+                            pesanSukses = "${transfer.jumlah} $satuan $namaBarang diterima. Stok proyek Anda sudah bertambah."
                             viewModel.confirmTransfer(transfer)
                         },
                         content = {
@@ -304,21 +287,23 @@ fun TransferDetailScreen(
                 }
 
                 // Guard pembatalan (status → DIBATALKAN); stok dikembalikan oleh perangkat pengirim saat sinkron
-                if (showBatal) {
+                if (showBatal && bisaTampilkanKonfirmasi) {
                     ConfirmActionDialog(
                         icon = Icons.Default.Cancel,
                         accent = RedMain,
                         accentBg = RedBg,
-                        title = "Batalkan Transfer",
-                        subtitle = "Aset dikembalikan",
-                        message = "Status transfer menjadi DIBATALKAN dan stok akan dikembalikan ke proyek asal (${transfer.proyek_asal}) setelah tersinkron. Tindakan ini tidak bisa diurungkan.",
-                        confirmLabel = "Ya, Batalkan",
+                        title = "Tolak Transfer Masuk",
+                        subtitle = "Transfer tidak diterima",
+                        message = "Stok akan dikembalikan ke proyek asal setelah proyek pengirim menerima status penolakan melalui sinkronisasi. Tindakan ini tidak bisa diurungkan.",
+                        confirmLabel = "Tolak Transfer",
+                        stackActions = true,
                         confirmColor = RedMain,
                         confirmIcon = Icons.Default.Cancel,
                         isProcessing = uiState is TransferUiState.Loading,
                         onDismiss = { showBatal = false },
                         onConfirm = {
-                            pesanSukses = "Transfer dibatalkan: $namaBarang ×${transfer.jumlah} $satuan"
+                            aksiTolak = true
+                            pesanSukses = "Transfer $namaBarang ditolak. Penolakan akan disinkronkan otomatis."
                             viewModel.cancelTransfer(transfer)
                         },
                         content = {
@@ -336,11 +321,39 @@ fun TransferDetailScreen(
                 }
             }
         }
+    }
 
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp)
+    when (val state = uiState) {
+        is TransferUiState.Success -> SuccessActionDialog(
+            title = if (aksiTolak) "Transfer Ditolak" else "Aset Berhasil Diterima",
+            message = pesanSukses,
+            doneLabel = "Kembali ke Transfer Masuk",
+            icon = if (aksiTolak) Icons.Default.Cancel else Icons.Default.CheckCircle,
+            accent = if (aksiTolak) RedMain else GreenMain,
+            accentBackground = if (aksiTolak) RedBg else GreenBg,
+            onDone = {
+                showConfirm = false
+                showBatal = false
+                viewModel.reset()
+                onBack()
+            }
         )
+        is TransferUiState.Error -> {
+            val tutupDialog = {
+                showConfirm = false
+                showBatal = false
+                viewModel.reset()
+            }
+            AlertDialog(
+                onDismissRequest = tutupDialog,
+                title = { Text(if (aksiTolak) "Transfer Gagal Ditolak" else "Penerimaan Gagal") },
+                text = { Text(state.message) },
+                confirmButton = {
+                    TextButton(onClick = tutupDialog) { Text("Tutup") }
+                }
+            )
+        }
+        else -> Unit
     }
 }
 

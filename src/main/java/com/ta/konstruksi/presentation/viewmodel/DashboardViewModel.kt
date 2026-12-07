@@ -50,7 +50,7 @@ class DashboardViewModel @Inject constructor(
     /** Dorong sinkronisasi (mis. saat Dashboard dibuka dalam keadaan online dengan backlog). */
     fun requestSync() = syncScheduler.requestSync()
 
-    /** Status pekerjaan sync (ENQUEUED/RUNNING) — dipakai indikator gestur tarik-untuk-refresh. */
+    /** Status sinkronisasi yang sedang berjalan. */
     val isRefreshing: StateFlow<Boolean> = syncScheduler.observeSyncing()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 

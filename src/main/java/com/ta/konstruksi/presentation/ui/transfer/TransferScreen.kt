@@ -62,6 +62,7 @@ import com.ta.konstruksi.presentation.ui.component.ConfirmActionDialog
 import com.ta.konstruksi.presentation.ui.component.ConfirmInfoRow
 import com.ta.konstruksi.presentation.ui.component.MasterKatalogSaver
 import com.ta.konstruksi.presentation.ui.component.NetworkBadge
+import com.ta.konstruksi.presentation.ui.component.SuccessActionDialog
 import com.ta.konstruksi.presentation.ui.theme.AmberBg
 import com.ta.konstruksi.presentation.ui.theme.AmberBorder
 import com.ta.konstruksi.presentation.ui.theme.AmberMain
@@ -107,19 +108,7 @@ fun TransferScreen(
 
     LaunchedEffect(uiState) {
         when (val s = uiState) {
-            is TransferUiState.Success -> {
-                // Tutup dialog SEKETIKA, beri umpan balik ringkas, lalu kosongkan formulir.
-                showConfirm = false
-                val ringkasan = selectedItem?.let { "${it.nama_barang} ×$jumlah → $proyekTujuan" }
-                selectedItem = null
-                proyekTujuan = ""
-                jumlah = 1
-                viewModel.reset()
-                snackbarHostState.showSnackbar(
-                    ringkasan?.let { "Transfer dikirim: $it — Dalam Perjalanan" }
-                        ?: "Transfer berhasil dibuat — Dalam Perjalanan"
-                )
-            }
+            is TransferUiState.Success -> showConfirm = false
             is TransferUiState.Error -> {
                 showConfirm = false
                 snackbarHostState.showSnackbar(s.message)
@@ -349,6 +338,19 @@ fun TransferScreen(
         )
     }
 
+    if (uiState is TransferUiState.Success) {
+        SuccessActionDialog(
+            title = "Berhasil Kirim Aset",
+            message = "Transfer tersimpan di perangkat dan akan disinkronkan otomatis saat online.",
+            doneLabel = "Kembali ke Beranda",
+            onDone = {
+                showConfirm = false
+                viewModel.reset()
+                navController.popBackStack(Screen.Dashboard.route, inclusive = false)
+            }
+        )
+    }
+
     // Pemilih barang dengan pencarian + gulir (daftar difilter per kategori terpilih)
     if (showBarangPicker) {
         BarangPickerDialog(
@@ -356,6 +358,7 @@ fun TransferScreen(
             onDismiss = { showBarangPicker = false },
             onSelect = { item ->
                 selectedItem = item
+                selectedKategori = item.kategori
                 jumlah = 1
                 showBarangPicker = false
             }

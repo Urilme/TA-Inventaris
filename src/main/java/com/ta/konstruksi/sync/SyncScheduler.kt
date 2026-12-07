@@ -21,8 +21,8 @@ import javax.inject.Singleton
  *
  * Selain pemicu otomatis (tulis lokal, kembali ke latar depan, siklus periodik),
  * layar Katalog dan Dashboard juga dapat memicu [requestSync] lewat gestur
- * tarik-untuk-refresh; [observeSyncing] dipakai UI untuk menampilkan indikator
- * berputar selama pekerjaan itu masih ENQUEUED/RUNNING.
+ * tarik-untuk-refresh. [observeSyncing] hanya melaporkan pekerjaan yang sedang
+ * berjalan. Pekerjaan yang menunggu jaringan atau giliran tetap berada di antrean.
  */
 @Singleton
 class SyncScheduler @Inject constructor(
@@ -38,7 +38,7 @@ class SyncScheduler @Inject constructor(
 
     fun observeSyncing(): Flow<Boolean> =
         WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(UNIQUE_SYNC_WORK)
-            .map { infos -> infos.any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING } }
+            .map { infos -> infos.any { it.state == WorkInfo.State.RUNNING } }
 
     companion object {
         private const val UNIQUE_SYNC_WORK = "auto_sync_on_write"

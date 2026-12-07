@@ -48,7 +48,7 @@ class KatalogViewModel @Inject constructor(
         .onEach { _initialLoaded.value = true }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    /** Status pekerjaan sync (ENQUEUED/RUNNING) — dipakai indikator gestur tarik-untuk-refresh. */
+    /** Status sinkronisasi yang sedang berjalan. */
     val isRefreshing: StateFlow<Boolean> = syncScheduler.observeSyncing()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 

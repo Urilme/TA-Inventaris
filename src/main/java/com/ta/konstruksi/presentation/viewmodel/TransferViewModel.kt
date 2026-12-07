@@ -73,7 +73,7 @@ class TransferViewModel @Inject constructor(
         .map { list -> list.count { it.sync_status != SyncStatus.SYNCED } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    /** Status pekerjaan sync (ENQUEUED/RUNNING) — indikator gestur tarik-untuk-menyegarkan. */
+    /** Status sinkronisasi yang sedang berjalan. */
     val isRefreshing: StateFlow<Boolean> = syncScheduler.observeSyncing()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
